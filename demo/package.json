@@ -2,11 +2,13 @@
   "name": "fleet-preview",
   "private": true,
   "scripts": {
-    "build": "esbuild index.jsx --bundle --alias:react=./node_modules/react --minify --outfile=../docs/app.js --legal-comments=linked"
+    "build": "esbuild index.jsx --bundle --alias:react=./node_modules/react --minify --outfile=../docs/app.js --legal-comments=linked --alias:react-dom=./node_modules/react-dom --alias:@headlessui/react=./node_modules/@headlessui/react --loader:.woff2=file"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@headlessui/react": "2.2.9",
+    "esbuild": "0.25.12",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "esbuild": "0.25.12"
+    "react-dom": "19.3.1"
   }
 }

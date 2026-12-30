@@ -1,31 +1,38 @@
 # Fleet Sourcing
 
-[Open the interactive buying desk](https://vladislav77777.github.io/fleet-sourcing/) · [Selection rules](apps/storefront/src/app/sourcing/policy.ts) · [Quote extractor](quotes/extract.py)
+The Berlin depot has 32 brake kits on the shelf and needs 150 for the next maintenance window. Three suppliers can fill the order. The cheapest one needs eight days. The depot has five.
 
-A depot needs 118 brake kits before its next service window. The lowest bid takes eight days. How much does a tighter deadline cost?
+[Open the buying desk](https://vladislav77777.github.io/fleet-sourcing/) and select day 8 on the chart. You can also use the arrow keys to preview a deadline and Enter to apply it. The order switches from Axle Works to Rhein Parts. Waiting three more days saves €381.60.
 
-![Berlin sourcing decision](preview.png)
+[![Berlin depot showing the cost of ordering 118 brake kits at different delivery deadlines](preview.png)](https://vladislav77777.github.io/fleet-sourcing/)
 
-## Try the decision
+## How much does the deadline cost?
 
-- Keep Berlin at five days. Axle Works wins at €4,218.60 including freight.
-- Change the deadline to eight days. Rhein Parts becomes eligible at €3,837.
-- Cut the budget to €3,000. Approval is blocked.
-- Select **Reset**, then **Run agent & review**. Check the breakdown, approve and download the order as JSON. No order is sent.
+Here are the three bids for Berlin. Click a supplier in the demo to see how freight and quantity affect the total.
 
-Use the sort menu to compare lead times or delivered prices. The dashed line marks the delivery deadline.
+| Supplier | Price per kit | Freight | Delivered cost for 118 kits | Lead time |
+| --- | ---: | ---: | ---: | ---: |
+| Orbit Supply | €39.90 | €0 | €4,708.20 | 2 days |
+| Axle Works | €35.20 | €65 | €4,218.60 | 4 days |
+| Rhein Parts | €31.50 | €120 | €3,837.00 | 8 days |
 
-The TypeScript policy checks stock, deadline and delivered cost in integer cents. It selects a single supplier, breaking price ties by lead time. Approval freezes the current inputs. The sandbox never sends an order or reserves stock.
+The chart shows the lowest cost for each deadline, including quotes that exceed the budget. Try setting the budget to €4,000. The five-day order is blocked, but the eight-day order still works.
 
-## Live sandbox
+Now switch to Hamburg. It needs 142 kits. Axle Works only has 140, so it drops out even if you give it more time. The [selection rule](apps/storefront/src/app/sourcing/policy.ts) assumes a single supplier will fill the entire order. It compares prices in integer cents and uses the shorter lead time to break ties.
 
-Use **Cost by deadline** to see how the lowest eligible bid changes as the delivery window widens. Local previews recalculate immediately. When you request a review, the [FastAPI service](demo/server.py) reruns the same TypeScript policy in Node.js. Qwen 2.5 1.5B selects a cost or delivery check, inspects the result and suggests a follow-up. The server stores the proposed order in SQLite. Approval requires its ID and original session token. Repeated approval returns the same order.
+## What happens when I request a review?
 
-Review sends the selected depot, stock, deadline, budget and bids to the API. Only calculated facts reach the model. Use synthetic data only. The server keeps the latest order per session for up to 24 hours of access after the last write, subject to capacity. The optional Medusa and PydanticAI integrations below run separately.
+Changing the deadline runs the calculation in the browser. **Run agent & review** sends the bids, depot, stock, budget and deadline to [FastAPI](demo/server.py). The [Node process](demo/evaluate.mjs) runs the same TypeScript rule on the server.
 
-## Connect your inputs
+Qwen 2.5 1.5B chooses whether to check the price difference or look for a faster eligible supplier. A read-only function calculates the answer and passes it back to the model for a suggested check. For example, with the original five-day deadline, switching from Axle Works to Orbit Supply buys two days for €489.60.
 
-This is an adaptation of [Medusa B2B Starter at 45a3ce3](https://github.com/medusajs/b2b-starter/tree/45a3ce361e1bcd8bc48740859e4e6b928a704e41). Follow [upstream setup](UPSTREAM.md) for Next.js, Medusa and PostgreSQL. Open `/sourcing` on the storefront. The same component powers Pages.
+The API saves the draft in SQLite. Approval requires the draft ID and the browser session that created it. If the client retries approval, the API returns the same order. You can download the result as JSON. No order goes to a supplier and no inventory is reserved.
+
+## Trying your own quotes
+
+Use sample data in the public demo. **Import JSON** accepts an array of up to 50 quotes. The API keeps the latest order in each session for up to 24 hours after the last write, subject to capacity. The model receives calculated facts about the bids.
+
+I started with [Medusa B2B Starter at 45a3ce3](https://github.com/medusajs/b2b-starter/tree/45a3ce361e1bcd8bc48740859e4e6b928a704e41). Follow [upstream setup](UPSTREAM.md) for Next.js, Medusa and PostgreSQL. Open `/sourcing` on the storefront. The same React component powers the public demo. Medusa and the quote extractor run separately.
 
 **Stock.** With BRK-42 inventory configured, save the authenticated Medusa admin response from [GET /admin/sourcing](apps/backend/src/api/admin/sourcing/route.ts) and import it in the desk. Each location uses stocked minus reserved units. Example snapshot shown below.
 
@@ -47,7 +54,9 @@ Check the output against the source before importing. Prices and flat freight ar
 
 Run `node --experimental-strip-types --test demo/policy.test.mjs` on Node 22.14+.
 
-## Run the sandbox API
+## Running the API locally
+
+The server reads available memory from `/proc/meminfo` on Linux.
 
 Use Node 22.14+ on PATH and Python 3.12+. The service runs the TypeScript policy in a subprocess. Start llama.cpp with a Qwen 2.5 Instruct GGUF on loopback port 19301. Set `MODEL_URL` to change the inference address. Run one API process from the repository root.
 
@@ -57,7 +66,7 @@ uv run --with fastapi --with uvicorn --with httpx uvicorn demo.server:app --host
 
 Set the base URL in [the client](apps/storefront/src/app/sourcing/desk.ts) to `http://127.0.0.1:19303/` before rebuilding for local API development. The checked-in bundle targets the public HTTPS service. In production the proxy limits requests to 32 KB. Analysis may take several seconds. A busy agent returns HTTP 429. If inference fails, retry the same step.
 
-## Rebuild the frontend
+## Working on the React frontend
 
 From `demo/`, use Node 22 and pnpm 11.
 
