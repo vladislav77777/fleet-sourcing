@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fleet Sourcing · Choosing a supplier for 118 brake kits</title>
+<title>Fleet Sourcing · Can Berlin still get 118 brake kits after a supplier backs out?</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fafaf7;color:#232420;--accent:#bb390d;font:15px/1.5 system-ui,sans-serif}
@@ -10,10 +10,10 @@ header,footer{display:flex;align-items:center;justify-content:space-between;gap:
 a{color:inherit;text-underline-offset:4px}
 header a{color:var(--accent);font-weight:600}
 h1{font-size:clamp(21px,2.1vw,32px);line-height:1.15;letter-spacing:-.03em;margin:12px 0 22px}
-section{display:grid;grid-template-columns:minmax(0,1fr) 235px;gap:22px}
-video{display:block;width:100%;aspect-ratio:8/5;background:black;max-height:76vh}
+section{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:22px}
+video{display:block;width:100%;aspect-ratio:4/3;background:black;max-height:76vh}
 nav{display:flex;flex-direction:column;gap:3px}
-button{color:inherit;background:none;border:0;border-left:3px solid transparent;text-align:left;padding:13px 10px;font:inherit;cursor:pointer}
+button{color:inherit;background:none;border:0;border-left:3px solid transparent;text-align:left;padding:10px 8px;font:inherit;cursor:pointer}
 button:hover,button[aria-current=true]{background:#80808016;color:var(--accent);border-color:currentColor}
 time{font:13px monospace;margin-right:12px}
 footer{padding:18px 0;font-size:13px}
@@ -21,26 +21,32 @@ footer a{margin-right:12px}
 @media(max-width:850px){section{display:block}nav{display:grid;grid-template-columns:repeat(2,1fr);margin-top:12px}button{padding:8px 3px;font-size:13px}time{display:block}}
 </style></head>
 <body><main>
-<header><b>Fleet Sourcing　 /　 28 s</b><a href="./">Open interactive demo ↗</a></header>
-<h1>Choosing a supplier for 118 brake kits</h1>
+<header><b>Fleet Sourcing　 /　 51 s</b><a href="./">Open interactive demo ↗</a></header>
+<h1>Can Berlin still get 118 brake kits after a supplier backs out?</h1>
 <section>
-<video aria-label="Choosing a supplier for 118 brake kits" autoplay muted playsinline controls preload="metadata" poster="video-cover.png" src="walkthrough.mp4"></video>
+<video aria-label="Can Berlin still get 118 brake kits after a supplier backs out?" autoplay muted playsinline controls preload="metadata" poster="video-cover.png?v=withdrawal1" src="walkthrough.mp4?v=withdrawal1"></video>
 <nav aria-label="Chapters">
-<button data-start="0.041666666666666664"><time>0:00</time>Purchase request</button>
-<button data-start="5.583333333333333"><time>0:05</time>Logistics</button>
-<button data-start="8.583333333333334"><time>0:08</time>Supplier risk</button>
-<button data-start="11.583333333333334"><time>0:11</time>Buyer</button>
-<button data-start="14.583333333333334"><time>0:14</time>Review offers</button>
-<button data-start="22.916666666666668"><time>0:22</time>Approve order</button>
+<button data-start="0"><time>0:00</time>Berlin depot</button>
+<button data-start="3.542"><time>0:03</time>Inventory</button>
+<button data-start="8.750"><time>0:08</time>RFQ &amp; supplier risk</button>
+<button data-start="13.833"><time>0:13</time>Optimization &amp; budget</button>
+<button data-start="19.333"><time>0:19</time>First approval</button>
+<button data-start="25.458"><time>0:25</time>Supplier withdrawal</button>
+<button data-start="33.125"><time>0:33</time>Temporal recovery</button>
+<button data-start="39.917"><time>0:39</time>Revised allocation</button>
+<button data-start="45.875"><time>0:45</time>Order export</button>
 </nav></section>
-<footer>Recorded with the live API and sample data. Waiting times edited for clarity.
-<div><a href="walkthrough.mp4" download>Download MP4</a><a href="https://github.com/vladislav77777/fleet-sourcing">Source ↗</a></div></footer>
-<details><summary>Transcript</summary><p>0:00 · Purchase request — Berlin needs 118 brake kits in five days. Six of 24 offers qualify.</p>
-<p>0:05 · Logistics — Logistics proposes a supplier within the budget and deadline.</p>
-<p>0:08 · Supplier risk — Supplier risk checks another vendor against the first proposal.</p>
-<p>0:11 · Buyer — Buyer compares both proposals with the lowest eligible bid.</p>
-<p>0:14 · Review offers — Compare the recommendation with the baseline and inspect the handoffs.</p>
-<p>0:22 · Approve order — The operator approves the sandbox order and exports the decision record.</p></details>
+<footer>Live API · Sample quotes · Simulated supplier withdrawal · Waits shortened
+<div><a href="walkthrough.mp4?v=withdrawal1" download>Download MP4</a><a href="https://github.com/vladislav77777/fleet-sourcing">Source ↗</a></div></footer>
+<details><summary>Transcript</summary><p>0:00 · Berlin depot — Berlin needs 118 brake kits within five days. The budget is €4,800.</p>
+<p>0:03 · Inventory — Medusa reports 32 kits on hand. Inventory estimates 3.6 days of cover.</p>
+<p>0:08 · RFQ &amp; supplier risk — RFQ checks freight on 50 bids. Supplier risk compares on-time delivery records.</p>
+<p>0:13 · Optimization &amp; budget — Optimization compares 288 feasible plans. Budget checks all three finalists.</p>
+<p>0:19 · First approval — The buyer approves Axle Works at €4,218.60 for delivery in four days.</p>
+<p>0:25 · Supplier withdrawal — Axle Works withdraws in this drill. Temporal keeps the inventory and RFQ checks.</p>
+<p>0:33 · Temporal recovery — Risk and Optimization replan without Axle Works. The new split leaves €263.67 in the budget.</p>
+<p>0:39 · Revised allocation — Baltic Lane takes 43 kits and Delta Hub takes 75. Delivery is two days earlier for €317.73 more.</p>
+<p>0:45 · Order export — The buyer approves €4,536.33. The exported order includes both plans and the decision log.</p></details>
 </main><script>
 const v=document.querySelector('video'), buttons=[...document.querySelectorAll('button')]
 for(const b of buttons)b.onclick=()=>{v.currentTime=+b.dataset.start;v.play()}
@@ -48,5 +54,11 @@ function sync(){
  const index=buttons.findLastIndex(b=>+b.dataset.start<=v.currentTime)
  buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)))
 }
+const start=Number(new URLSearchParams(location.search).get("t"))
+function seekToChapter(){
+ if(start>0 && start<v.duration) v.currentTime=start
+}
+if(v.readyState) seekToChapter()
+else v.addEventListener("loadedmetadata",seekToChapter,{once:true})
 v.ontimeupdate=sync;sync()
 </script></body></html>

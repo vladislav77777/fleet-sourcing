@@ -1,16 +1,16 @@
 # ![Fleet Sourcing — parts procurement and order review](docs/figures/cover.svg)
 
-**[Open the buying desk](https://vladislav77777.github.io/fleet-sourcing/)** · [Earlier walkthrough (28s)](https://vladislav77777.github.io/fleet-sourcing/video.html) · [Architecture](#architecture) · [Run locally](#run-locally)
+**[Open the buying desk](https://vladislav77777.github.io/fleet-sourcing/)** · [Watch Temporal recovery (51s)](https://vladislav77777.github.io/fleet-sourcing/video.html) · [Architecture](#architecture) · [Run locally](#run-locally)
 
-Berlin has 32 brake kits on the shelf and needs 150 by the next maintenance window. **What would three extra days save?**
+Berlin has 32 brake kits on the shelf and needs 150 by the next maintenance window. **What happens if the supplier backs out after approval?**
 
-A supplier can withdraw after the first approval. Follow the same Temporal run through replanning and decide whether to accept the replacement. Fleet Sourcing includes eight depots and [50 supplier quotes](apps/storefront/src/app/sourcing/catalog.json).
+Six agents compare [50 supplier quotes](apps/storefront/src/app/sourcing/catalog.json) against stock, budget and delivery constraints. If a supplier withdraws, the buyer gets a revised allocation to approve.
 
-[![Play Fleet Sourcing demo · Choosing a supplier for 118 brake kits (28 seconds)](docs/video-cover.png)](https://vladislav77777.github.io/fleet-sourcing/video.html)
+[![Play Fleet Sourcing demo · Replanning after a supplier withdrawal (51 seconds)](docs/video-cover.png)](https://vladislav77777.github.io/fleet-sourcing/video.html)
 
-The video shows the original three-agent flow. [Try the current recovery scenario](#supplier-withdrawal) in the live desk.
+[Jump to the withdrawal at 0:26](https://vladislav77777.github.io/fleet-sourcing/video.html?t=26). Temporal keeps the inventory and RFQ checks, then resumes at Supplier risk. Follow run `01a2c930` through the second approval. [Try the scenario](#supplier-withdrawal).
 
-[Download MP4](https://vladislav77777.github.io/fleet-sourcing/walkthrough.mp4) · [Full screenshot](preview.png)
+[Download MP4](https://vladislav77777.github.io/fleet-sourcing/walkthrough.mp4?v=withdrawal1) · [Full screenshot](preview.png)
 
 ## The price of a deadline
 
