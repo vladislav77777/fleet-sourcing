@@ -1,0 +1,194 @@
+[
+  {
+    "supplier": "Rhein Parts",
+    "unit": 3150,
+    "shipping": 12000,
+    "days": 8,
+    "capacity": 250,
+    "onTime": 94
+  },
+  {
+    "supplier": "Axle Works",
+    "unit": 3520,
+    "shipping": 6500,
+    "days": 4,
+    "capacity": 140,
+    "onTime": 91
+  },
+  {
+    "supplier": "Orbit Supply",
+    "unit": 3990,
+    "shipping": 0,
+    "days": 2,
+    "capacity": 300,
+    "onTime": 97
+  },
+  {
+    "supplier": "Hansa Brake",
+    "unit": 3300,
+    "shipping": 2000,
+    "days": 9,
+    "capacity": 70,
+    "onTime": 96
+  },
+  {
+    "supplier": "Delta Motion",
+    "unit": 3329,
+    "shipping": 2540,
+    "days": 7,
+    "capacity": 153,
+    "onTime": 98
+  },
+  {
+    "supplier": "Nordwerk",
+    "unit": 3708,
+    "shipping": 3080,
+    "days": 5,
+    "capacity": 236,
+    "onTime": 93
+  },
+  {
+    "supplier": "Vector Motors",
+    "unit": 4087,
+    "shipping": 3620,
+    "days": 3,
+    "capacity": 109,
+    "onTime": 99
+  },
+  {
+    "supplier": "Baltic Supply",
+    "unit": 3300,
+    "shipping": 4160,
+    "days": 6,
+    "capacity": 192,
+    "onTime": 87
+  },
+  {
+    "supplier": "Kern Mobility",
+    "unit": 3990,
+    "shipping": 4700,
+    "days": 2,
+    "capacity": 275,
+    "onTime": 92
+  },
+  {
+    "supplier": "Piston Direct",
+    "unit": 3904,
+    "shipping": 5240,
+    "days": 8,
+    "capacity": 148,
+    "onTime": 95
+  },
+  {
+    "supplier": "Westline",
+    "unit": 4130,
+    "shipping": 5780,
+    "days": 1,
+    "capacity": 231,
+    "onTime": 89
+  },
+  {
+    "supplier": "Torque Lab",
+    "unit": 3500,
+    "shipping": 6320,
+    "days": 4,
+    "capacity": 104,
+    "onTime": 95
+  },
+  {
+    "supplier": "Alpine Spares",
+    "unit": 3721,
+    "shipping": 6860,
+    "days": 10,
+    "capacity": 187,
+    "onTime": 98
+  },
+  {
+    "supplier": "Cobalt Parts",
+    "unit": 4100,
+    "shipping": 7400,
+    "days": 5,
+    "capacity": 270,
+    "onTime": 90
+  },
+  {
+    "supplier": "Trave Auto",
+    "unit": 3300,
+    "shipping": 7940,
+    "days": 6,
+    "capacity": 143,
+    "onTime": 94
+  },
+  {
+    "supplier": "Meuse Components",
+    "unit": 3650,
+    "shipping": 8480,
+    "days": 3,
+    "capacity": 226,
+    "onTime": 98
+  },
+  {
+    "supplier": "Helix Trade",
+    "unit": 3990,
+    "shipping": 9020,
+    "days": 2,
+    "capacity": 99,
+    "onTime": 93
+  },
+  {
+    "supplier": "Atlas Fleet",
+    "unit": 3300,
+    "shipping": 9560,
+    "days": 9,
+    "capacity": 182,
+    "onTime": 100
+  },
+  {
+    "supplier": "Ringwerk",
+    "unit": 3355,
+    "shipping": 10100,
+    "days": 7,
+    "capacity": 265,
+    "onTime": 94
+  },
+  {
+    "supplier": "Bremen Friction",
+    "unit": 3734,
+    "shipping": 10640,
+    "days": 4,
+    "capacity": 138,
+    "onTime": 92
+  },
+  {
+    "supplier": "Via Motor",
+    "unit": 4113,
+    "shipping": 11180,
+    "days": 5,
+    "capacity": 221,
+    "onTime": 88
+  },
+  {
+    "supplier": "Riva Industrial",
+    "unit": 3300,
+    "shipping": 11720,
+    "days": 8,
+    "capacity": 94,
+    "onTime": 97
+  },
+  {
+    "supplier": "Weser Parts",
+    "unit": 3990,
+    "shipping": 12260,
+    "days": 2,
+    "capacity": 177,
+    "onTime": 90
+  },
+  {
+    "supplier": "Motive Union",
+    "unit": 3930,
+    "shipping": 12800,
+    "days": 6,
+    "capacity": 260,
+    "onTime": 96
+  }
+]

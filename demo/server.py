@@ -17,6 +17,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
+from demo.agents import Agent, Team, stream
 from quotes.extract import Quote
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,28 +119,153 @@ async def infer(prompt, grammar, limit):
         ) from exc
 
 
-async def investigate(question, tools):
-    # The model can only select a read-only tool. No file names or user text enter the prompt.
+async def decide(prompt, options):
+    grammar = "root ::= " + " | ".join(json.dumps(k) for k in options)
+    key, tokens, model = await infer(prompt, grammar, 2)
+    if key not in options:
+        raise HTTPException(503, "Invalid agent decision. Retry.")
+    return key, tokens, model
+
+
+CATALOG = json.loads(
+    (ROOT / "apps/storefront/src/app/sourcing/catalog.json").read_text()
+)
+HISTORY = {q["supplier"]: q["onTime"] for q in CATALOG}
+
+
+def describe(q):
+    history = HISTORY.get(q["supplier"])
+    rating = f"{history}% on time" if history is not None else "no history"
+    return f"EUR {q['total'] / 100:.2f}, {q['days']} days, {rating}"
+
+
+logistics = Agent("Logistics", "Propose a supplier for delivery or stock coverage.")
+risk = Agent("Supplier risk", "Challenge Logistics using a second sourcing criterion.")
+buyer = Agent("Buyer", "Choose a bid for this buyer using both reports.")
+
+
+async def source(eligible, data, emit=lambda event: None):
     started = time.monotonic()
-    menu = " ".join(f"{letter}: {entry[0]}" for letter, entry in tools.items())
-    choice, count, model = await infer(
-        f"{question} Pick one check. {menu}", 'root ::= "A" | "B"', 2
+    baseline = eligible[0]
+    pool = [
+        q
+        for q in eligible
+        if q["total"] * 100 <= baseline["total"] * (100 + data.premium)
+    ]
+    team = Team(decide, emit)
+
+    def lookup(candidates, metric):
+        bid = min(candidates, key=metric)
+        return bid, f"{bid['supplier']} · {describe(bid)}, stock {bid['capacity']}"
+
+    def speed(q):
+        return q["days"], q["total"]
+
+    def reserve(q):
+        return -q["capacity"], q["total"]
+
+    def reliability(q):
+        return -HISTORY.get(q["supplier"], -1), q["total"]
+
+    team.send(
+        "Budget rules",
+        "Logistics",
+        "Lowest eligible cost",
+        baseline["supplier"] + " · " + describe(baseline),
     )
-    if choice not in tools:
-        raise HTTPException(503, "No valid tool selected.")
-    name, run = tools[choice]
-    evidence = run()
-    advice, tokens, _ = await infer(
-        f"{question} {evidence} Give the operator one concrete next check in ten words. No numbers.",
-        r'root ::= [A-Z] [a-zA-Z ,\-]{2,94} "."',
-        40,
+    key, proposal = await logistics.run(
+        team,
+        "Supplier risk",
+        f"Request: {data.brief}. Baseline: {describe(baseline)}.",
+        {
+            "A": ("Fastest delivery", lambda: lookup(pool, speed)),
+            "B": ("Largest stock reserve", lambda: lookup(pool, reserve)),
+        },
     )
-    return {
-        "tool": name,
-        "finding": evidence,
-        "advice": advice,
-        "model": model,
-        "tokens": count + tokens,
+    alternatives = [q for q in pool if q["supplier"] != proposal["supplier"]]
+    candidates = alternatives or pool
+    second = ("Stock reserve", reserve) if key == "A" else ("Delivery time", speed)
+    prefix = "Alternative" if alternatives else "Verify"
+    _, counter = await risk.run(
+        team,
+        "Buyer" if data.priority == "balanced" else "Priority rules",
+        f"Logistics proposes {describe(proposal)}, stock {proposal['capacity']}. Request: {data.brief}.",
+        {
+            "A": (prefix + " · " + second[0], lambda: lookup(candidates, second[1])),
+            "B": (
+                prefix + " · On-time record",
+                lambda: lookup(candidates, reliability),
+            ),
+        },
+    )
+    shortlist = [baseline]
+    for bid in (proposal, counter):
+        if bid not in shortlist:
+            shortlist.append(bid)
+    # Explicit constraints are binding. Ties use delivered cost and then lead time.
+    metrics = {
+        "cost": lambda q: q["total"],
+        "speed": lambda q: q["days"],
+        "history": lambda q: -HISTORY.get(q["supplier"], -1),
+    }
+    if data.priority in metrics:
+        metric = metrics[data.priority]
+        best = min(map(metric, pool))
+        if data.priority == "history" and best == 1:
+            raise HTTPException(409, "No delivery history available. Change priority.")
+        finalists = [q for q in pool if metric(q) == best]
+        shortlist = [min(finalists, key=lambda q: (q["total"], q["days"]))]
+        team.send(
+            "Priority rules",
+            "Operator",
+            "Required priority",
+            f"{data.priority} · {len(finalists)} eligible · lowest cost wins ties",
+        )
+    if len(shortlist) > 1:
+        choices = {
+            chr(65 + i): (
+                ("Logistics " if q == proposal else "Risk " if q == counter else "")
+                + describe(q)
+                + f", stock {q['capacity']}",
+                lambda bid=q: (bid, bid["supplier"] + " · " + describe(bid)),
+            )
+            for i, q in enumerate(shortlist)
+        }
+        _, winner = await buyer.run(
+            team,
+            "Operator",
+            f"Request: {data.brief}. A is cheapest. Compare the team proposals.",
+            choices,
+            label="Select supplier",
+        )
+        decision = "Agent selection"
+    else:
+        winner = shortlist[0]
+        decision = "Policy selection"
+        team.send(
+            "Order rules",
+            "Operator",
+            decision,
+            winner["supplier"] + " · " + describe(winner),
+        )
+    premium = (winner["total"] - baseline["total"]) / 100
+    delta = baseline["days"] - winner["days"]
+    comparison = (
+        f"EUR {premium:.2f} above lowest cost" if premium else "Lowest eligible cost"
+    )
+    if delta:
+        comparison += f", {abs(delta)} day{'s' if abs(delta) != 1 else ''} {'earlier' if delta > 0 else 'later'}"
+    return winner, {
+        "tool": decision,
+        "finding": winner["supplier"] + " · " + describe(winner),
+        "advice": comparison + ".",
+        "steps": team.steps,
+        "eligible": len(eligible),
+        "withinLimit": len(pool),
+        "brief": data.brief,
+        "premium": data.premium,
+        "model": team.model,
+        "tokens": team.tokens,
         "seconds": round(time.monotonic() - started, 1),
     }
 
@@ -154,6 +280,9 @@ class Review(BaseModel):
     stock: int = Field(ge=0, lt=150)
     days: int = Field(ge=1, le=10)
     budget: int = Field(gt=0, le=10000000000)
+    priority: str = Field(default="balanced", pattern="^(cost|history|speed|balanced)$")
+    brief: str = Field(default="Choose the lowest price", min_length=1, max_length=160)
+    premium: int = Field(default=0, ge=0, le=50)
     quotes: list[Bid] = Field(min_length=1, max_length=50)
 
 
@@ -172,6 +301,12 @@ def evaluate(inputs):
 
 @app.post("/review")
 async def review(request: Request, data: Review):
+    if "text/event-stream" in request.headers.get("accept", ""):
+        return stream(lambda emit: process_review(request, data, emit))
+    return await process_review(request, data, lambda event: None)
+
+
+async def process_review(request, data, emit):
     key, _ = session(request, True)
     async with lock:
         bids = await asyncio.to_thread(evaluate, data.model_dump())
@@ -180,31 +315,9 @@ async def review(request: Request, data: Review):
             raise HTTPException(
                 409, "No eligible supplier. Check budget, lead time and stock."
             )
-        winner = eligible[0]
+        winner, report = await source(eligible, data, emit)
         qty = 150 - data.stock
         total = winner["total"]
-        slack = data.days - winner["days"]
-        spare = data.budget - total
-        alternative = bids[0]
-
-        def price_check():
-            if alternative["total"] < total:
-                return f"Cheapest bid fails a rule ({alternative['reason']}). Premium EUR {(total - alternative['total']) / 100:.2f}."
-            return f"Lowest delivered cost fits the budget with EUR {spare / 100:.2f} left."
-
-        def time_check():
-            faster = [q for q in eligible if q["days"] < winner["days"]]
-            if faster:
-                return f"Faster eligible delivery costs EUR {(faster[0]['total'] - total) / 100:.2f} more."
-            return f"Fastest eligible delivery leaves {slack}d before the deadline."
-
-        report = await investigate(
-            f"Delivery buffer {slack} days. Budget spare {round(100 * spare / data.budget)} percent.",
-            {
-                "A": ("Compare delivered cost", price_check),
-                "B": ("Check delivery alternatives", time_check),
-            },
-        )
     po = {
         "id": secrets.token_hex(12),
         "warehouse": data.warehouse,

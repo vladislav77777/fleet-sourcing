@@ -1,14 +1,16 @@
 # Fleet Sourcing
 
-The Berlin depot has 32 brake kits on the shelf and needs 150 for the next maintenance window. Three suppliers can fill the order. The cheapest one needs eight days. The depot has five.
+The Berlin depot has 32 brake kits on the shelf and needs 150 for the next maintenance window. Six of the 24 quotes meet the stock, cost and five-day delivery limits. The desk also covers seven other depots.
 
-[Open the buying desk](https://vladislav77777.github.io/fleet-sourcing/) and select day 8 on the chart. You can also use the arrow keys to preview a deadline and Enter to apply it. The order switches from Axle Works to Rhein Parts. Waiting three more days saves €381.60.
+[Open the buying desk](https://vladislav77777.github.io/fleet-sourcing/) and select day 8 on the chart. The lowest eligible quote switches from Axle Works to Rhein Parts. Waiting three more days saves €381.60.
 
-[![Berlin depot showing the cost of ordering 118 brake kits at different delivery deadlines](preview.png)](https://vladislav77777.github.io/fleet-sourcing/)
+[![Play Fleet Sourcing demo · Choosing a supplier for 118 brake kits (28 seconds)](docs/video-cover.png)](https://vladislav77777.github.io/fleet-sourcing/video.html)
+
+[Watch the 28-second walkthrough](https://vladislav77777.github.io/fleet-sourcing/video.html) · [MP4](https://vladislav77777.github.io/fleet-sourcing/walkthrough.mp4) · [Screenshot](preview.png)
 
 ## How much does the deadline cost?
 
-Here are the three bids for Berlin. Click a supplier in the demo to see how freight and quantity affect the total.
+Here are three bids from the [sample catalog](apps/storefront/src/app/sourcing/catalog.json). Click a supplier in the demo to see how freight and quantity affect the total.
 
 | Supplier | Price per kit | Freight | Delivered cost for 118 kits | Lead time |
 | --- | ---: | ---: | ---: | ---: |
@@ -22,15 +24,19 @@ Now switch to Hamburg. It needs 142 kits. Axle Works only has 140, so it drops o
 
 ## What happens when I request a review?
 
-Changing the deadline runs the calculation in the browser. **Run agent & review** sends the bids, depot, stock, budget and deadline to [FastAPI](demo/server.py). The [Node process](demo/evaluate.mjs) runs the same TypeScript rule on the server.
+Changing the deadline runs the calculation in the browser. **Run review** sends the bids, depot, stock, budget and deadline to [FastAPI](demo/server.py). The [Node process](demo/evaluate.mjs) runs the same TypeScript rule on the server.
 
-Qwen 2.5 1.5B chooses whether to check the price difference or look for a faster eligible supplier. A read-only function calculates the answer and passes it back to the model for a suggested check. For example, with the original five-day deadline, switching from Axle Works to Orbit Supply buys two days for €489.60.
+The cheapest eligible bid sets a baseline. The server excludes bids over your premium limit or total budget. Logistics checks delivery time or stock coverage. Supplier risk receives the proposal and looks for a counteroffer using another criterion. Buyer receives both reports and the baseline. Each role uses a separate prompt and a restricted tool set on the same Qwen 2.5 1.5B instance.
+
+Open **Team** during a review to follow the [live handoffs](demo/agents.py). Select a role to see its incoming and outgoing messages. Look for the **Rule** label on deterministic checks. The downloaded order includes the decision record.
+
+With **Agent choice**, Buyer picks among the baseline and the distinct bids the team retrieved. A single option goes straight to the order rules. Try a short buyer instruction, then use **Edit request** to compare another review. The instruction is a preference. For a binding priority, use **Fastest**, **Most reliable** or **Lowest cost**. These modes use the full permitted pool and break ties by delivered cost and then lead time. The review identifies whether policy or the agent selected the supplier. The on-time percentages are synthetic and come from the sample catalog by supplier name.
 
 The API saves the draft in SQLite. Approval requires the draft ID and the browser session that created it. If the client retries approval, the API returns the same order. You can download the result as JSON. No order goes to a supplier and no inventory is reserved.
 
 ## Trying your own quotes
 
-Use sample data in the public demo. **Import JSON** accepts an array of up to 50 quotes. The API keeps the latest order in each session for up to 24 hours after the last write, subject to capacity. The model receives calculated facts about the bids.
+Use sample data in the public demo. **Import JSON** accepts an array of up to 50 quotes. The API keeps the latest order in each session for up to 24 hours after the last write, subject to capacity. The model receives your buyer instructions and calculated facts about the bids. Use demo data only.
 
 I started with [Medusa B2B Starter at 45a3ce3](https://github.com/medusajs/b2b-starter/tree/45a3ce361e1bcd8bc48740859e4e6b928a704e41). Follow [upstream setup](UPSTREAM.md) for Next.js, Medusa and PostgreSQL. Open `/sourcing` on the storefront. The same React component powers the public demo. Medusa and the quote extractor run separately.
 
@@ -78,3 +84,7 @@ pnpm --ignore-workspace run build
 Serve `docs/` at `http://localhost:5173` so the API can validate the browser origin. For example, run `python -m http.server 5173 --bind 127.0.0.1 --directory docs` from the repository root.
 
 [Vladislav Grigorev](https://vladislav77777.github.io/) · [MIT license](LICENSE)
+
+### Shared server limits
+
+Each review makes at most three sequential inference calls. The hosted demos share one model slot. Before each call the runtime samples host CPU idle time for half a second and checks available memory. Below 25% idle CPU or 850,000 kB available, the review stops and can be retried. The browser requests a private event stream on the same POST endpoint. Ordinary JSON clients receive the completed result.
