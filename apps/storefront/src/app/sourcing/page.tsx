@@ -2,6 +2,7 @@
 import React, { useState } from "react"
 import { rank, valid, type Quote } from "./policy"
 import "./fleet.css"
+import { request, type PurchaseOrder } from "./desk"
 const defaults = [
   { name: "Berlin", stock: 32 },
   { name: "Hamburg", stock: 8 },
@@ -41,22 +42,65 @@ export default function Sourcing() {
     location = depots[site].name
   const offers = rank(quotes, qty, days, Math.round(budget * 100))
   const winner = offers.find((q) => q.reason === "Eligible")
-  const po = winner && {
-    warehouse: location,
-    sku: "BRK-42",
-    quantity: qty,
-    supplier: winner.supplier,
-    unitCents: winner.unit,
-    shippingCents: winner.shipping,
-    totalCents: winner.total,
-    currency: "EUR",
-    leadDays: winner.days,
-    maxDays: days,
-    budgetCents: Math.round(budget * 100),
-    status: "approved simulation",
-  }
 
-  const locked = approved || review
+  const [po, setOrder] = useState<PurchaseOrder | null>(null)
+  const [busy, wait] = useState(false)
+  const [failure, failRequest] = useState("")
+  async function submit(accept: boolean) {
+    wait(true)
+    failRequest("")
+    try {
+      const response = await request<PurchaseOrder>(
+        accept ? "approve/" + po?.id : "review",
+        accept
+          ? {}
+          : {
+              warehouse: location,
+              stock,
+              days,
+              budget: Math.round(budget * 100),
+              quotes: quotes.map(
+                ({ supplier, unit, shipping, days, capacity }) => ({
+                  supplier,
+                  unit,
+                  shipping,
+                  days,
+                  capacity,
+                })
+              ),
+            }
+      )
+      if (
+        !winner ||
+        response.totalCents !== winner.total ||
+        response.supplier !== winner.supplier ||
+        response.quantity !== qty
+      )
+        throw Error("Quote changed. Review the bids again.")
+      setOrder(response)
+      if (!accept)
+        window.requestAnimationFrame(() =>
+          document
+            .querySelector(".report")
+            ?.scrollIntoView({ block: "nearest" })
+        )
+      show(true)
+      approve(accept)
+    } catch (err) {
+      failRequest(
+        err instanceof Error ? err.message : "Could not reach the server."
+      )
+    } finally {
+      wait(false)
+    }
+  }
+  const locked = approved || review || busy
+  const scenarios = Array.from({ length: 10 }, (_, i) => ({
+    limit: i + 1,
+    bid: rank(quotes, qty, i + 1, Math.round(budget * 100)).find(
+      (b) => b.reason === "Eligible"
+    ),
+  })).filter((v, i, all) => v.bid && v.bid.total !== all[i - 1]?.bid?.total)
   const sorted = [...offers].sort((a, b) => a[sort] - b[sort])
   const horizon = Math.max(days, ...offers.map((q) => q.days), 10)
   const remaining = winner ? Math.round(budget * 100) - winner.total : 0
@@ -73,28 +117,24 @@ export default function Sourcing() {
         <a href="https://github.com/vladislav77777/fleet-sourcing">
           Source code ↗
         </a>
-        <small>Demo workspace</small>
-        <strong>VG</strong>
+        <small>Sandbox</small>
       </header>
       <main>
         <div className="title">
           <div>
-            <div className="ref">RFQ-2048　 /　 Fleet maintenance</div>
-            <h1>Brake kit replenishment</h1>
+            <div className="ref">Fleet maintenance　 /　 RFQ-2048</div>
+            <h1>Brake kits / BRK-42</h1>
           </div>
-          <ol>
-            {["Compare bids", "Review order", "Approved"].map((x, i) => (
-              <li
-                key={x}
-                className={
-                  i <= (approved ? 2 : review ? 1 : 0) ? "current" : ""
-                }
-              >
-                <b>{i + 1}</b>
-                {x}
-              </li>
-            ))}
-          </ol>
+          <div className="orderref">
+            {approved
+              ? "Approved"
+              : review
+                ? "Awaiting approval"
+                : busy
+                  ? "Evaluating quotes"
+                  : "Bid comparison"}
+            {po && review && <code>　PO-{po.id.slice(0, 8)}</code>}
+          </div>
         </div>
         <fieldset disabled={locked}>
           <label>
@@ -192,6 +232,20 @@ export default function Sourcing() {
         </fieldset>
         <div className="workspace">
           <section>
+            {review && po && (
+              <article className="report">
+                <div className="row">
+                  <h2>{po.agent.tool}</h2>
+                  <small>
+                    {po.agent.model} · {po.agent.seconds}s
+                  </small>
+                </div>
+                <div className="caption">
+                  <b>{po.agent.finding}</b>
+                  <p>Suggested check · {po.agent.advice}</p>
+                </div>
+              </article>
+            )}
             <article>
               <div className="row">
                 <h2>
@@ -239,6 +293,12 @@ export default function Sourcing() {
                         <td data-label="Delivery">{q.days} d</td>
                         <td data-label="Total">
                           <b>{eur(q.total)}</b>
+                          {winner && q !== winner && (
+                            <small>
+                              {q.total > winner.total ? "+" : ""}
+                              {eur(q.total - winner.total)} vs best
+                            </small>
+                          )}
                         </td>
                         <td data-label="Decision">
                           <span
@@ -268,6 +328,38 @@ export default function Sourcing() {
                 entire order qualify.
               </div>
             </article>
+            {!locked && scenarios.length > 0 && (
+              <article className="scenarios">
+                <div className="row">
+                  <h2>Cost by deadline</h2>
+                  <span>Choose a delivery window</span>
+                </div>
+                {scenarios.map(
+                  ({ limit, bid }) =>
+                    bid && (
+                      <button
+                        key={limit}
+                        aria-pressed={limit === days}
+                        onClick={() => deadline(limit)}
+                      >
+                        <b>
+                          {limit} {limit === 1 ? "day" : "days"}
+                        </b>
+                        <span>{bid.supplier}</span>
+                        <b>{eur(bid.total)}</b>
+                        <span>
+                          {!winner
+                            ? "Within budget"
+                            : bid.total === winner.total
+                              ? "Current cost"
+                              : (bid.total < winner.total ? "Save " : "Add ") +
+                                eur(Math.abs(winner.total - bid.total))}
+                        </span>
+                      </button>
+                    )
+                )}
+              </article>
+            )}
             {offers.length > 0 && (
               <article>
                 <div className="row">
@@ -340,9 +432,7 @@ export default function Sourcing() {
                 <>
                   <hr />
                   <p>Selected supplier</p>
-                  <h2>
-                    {winner.supplier} · {eur(winner.total)}
-                  </h2>
+                  <h2>{winner.supplier}</h2>
                   <dl>
                     <dt>
                       {qty} × {eur(winner.unit)}
@@ -367,7 +457,14 @@ export default function Sourcing() {
                     {eur(remaining)} remaining of{" "}
                     {eur(Math.round(budget * 100))}
                   </p>
-                  {approved ? (
+                  {failure && <p role="alert">{failure}</p>}
+                  {busy ? (
+                    <p role="status">
+                      {review
+                        ? "Recording approval…"
+                        : "Checking prices and running Qwen. Allow up to a minute…"}
+                    </p>
+                  ) : approved ? (
                     <>
                       <a
                         className="primary button"
@@ -382,6 +479,7 @@ export default function Sourcing() {
                       <button
                         onClick={() => {
                           approve(false)
+                          setOrder(null)
                           show(false)
                         }}
                       >
@@ -390,18 +488,26 @@ export default function Sourcing() {
                     </>
                   ) : review ? (
                     <>
-                      <button className="primary" onClick={() => approve(true)}>
-                        Approve demo order
+                      <button className="primary" onClick={() => submit(true)}>
+                        Approve order
                       </button>
-                      <button onClick={() => show(false)}>Edit request</button>
+                      <button
+                        onClick={() => {
+                          show(false)
+                          setOrder(null)
+                          failRequest("")
+                        }}
+                      >
+                        Edit request
+                      </button>
                     </>
                   ) : (
                     <button
                       className="primary"
                       disabled={error}
-                      onClick={() => show(true)}
+                      onClick={() => submit(false)}
                     >
-                      Review order →
+                      Run agent & review
                     </button>
                   )}
                 </>
@@ -415,7 +521,13 @@ export default function Sourcing() {
                   </p>
                 </>
               )}
-              <p className="notice">Simulation only. No order is sent.</p>
+              {!review && (
+                <p className="notice">
+                  Review sends these bids and depot details to the server. Use
+                  sample data only.
+                </p>
+              )}
+              <p className="notice">Sandbox · No order is sent.</p>
             </div>
           </aside>
         </div>

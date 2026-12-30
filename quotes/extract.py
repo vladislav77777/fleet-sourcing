@@ -5,7 +5,6 @@ import os
 import sys
 
 from pydantic import BaseModel, Field
-from pydantic_ai import Agent
 
 
 class Quote(BaseModel):
@@ -17,6 +16,8 @@ class Quote(BaseModel):
 
 
 if __name__ == "__main__":
+    from pydantic_ai import Agent
+
     agent = Agent(
         os.environ["QUOTE_MODEL"],
         output_type=list[Quote],
