@@ -9,9 +9,11 @@ A depot needs 118 brake kits before its next service window. The lowest bid take
 ## Try the decision
 
 - Keep Berlin at five days. Axle Works wins at €4,218.60 including freight.
-- Move the deadline to eight days. Rhein Parts becomes eligible at €3,837.
+- Change the deadline to eight days. Rhein Parts becomes eligible at €3,837.
 - Cut the budget to €3,000. Approval is blocked.
-- Restore the example, approve and download the draft as JSON. No order is sent.
+- Select **Reset**, then **Review order**. Check the breakdown, approve and download the draft as JSON. No order is sent.
+
+Use the sort menu to compare lead times or delivered prices. The dashed line marks the delivery deadline.
 
 The TypeScript policy checks stock, deadline and delivered cost in integer cents. It selects a single supplier, breaking price ties by lead time. Approval freezes the current inputs. The simulation does not reserve stock or write to a purchasing system.
 

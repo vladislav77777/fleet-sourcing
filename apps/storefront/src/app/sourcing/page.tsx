@@ -33,6 +33,8 @@ export default function Sourcing() {
     [quotes, set] = useState(sample),
     [approved, approve] = useState(false),
     [error, fail] = useState(false)
+  const [review, show] = useState(false),
+    [sort, order] = useState<"days" | "total">("total")
   const [depots, load] = useState(defaults)
   const stock = depots[site].stock,
     qty = Math.max(0, 150 - stock),
@@ -53,180 +55,322 @@ export default function Sourcing() {
     budgetCents: Math.round(budget * 100),
     status: "approved simulation",
   }
+
+  const locked = approved || review
+  const sorted = [...offers].sort((a, b) => a[sort] - b[sort])
+  const horizon = Math.max(days, ...offers.map((q) => q.days), 10)
+  const remaining = winner ? Math.round(budget * 100) - winner.total : 0
   return (
-    <div className="ops">
+    <div className="fleet">
       <header>
         <b>
-          <i />
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="#abe1b0">
+            <path d="M1 22 11 4h6L7 22zm9 0L20 4h6L16 22zm9 0 5-9 4 9z" />
+          </svg>
           Fleet Sourcing
         </b>
-        <span>Procurement</span>
-        <a href="https://github.com/vladislav77777/fleet-sourcing">GitHub ↗</a>
+        <span>Purchasing　 /　 Requests for quotation</span>
+        <a href="https://github.com/vladislav77777/fleet-sourcing">
+          Source code ↗
+        </a>
+        <small>Demo workspace</small>
+        <strong>VG</strong>
       </header>
       <main>
-        <small>02 / FLEET OPERATIONS　 ·　 SIMULATION</small>
-        <h1>Replenish brake kits</h1>
-        <p>
-          Bring one depot back to 150 kits. Compare delivered cost against the
-          maintenance deadline.
-        </p>
-        <div className="grid">
-          <aside>
-            <small>ORDER RULES　/　BRK-42</small>
-            <fieldset disabled={approved}>
-              <label>
-                Warehouse
-                <select value={site} onChange={(e) => select(+e.target.value)}>
-                  {depots.map((x, i) => (
-                    <option value={i} key={i}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Budget in EUR
-                <input
-                  type="number"
-                  min="1"
-                  value={budget || ""}
-                  onChange={(e) => limit(+e.target.value)}
-                />
-              </label>
-              <label>
-                Delivery within <em>{days} days</em>
-                <input
-                  type="range"
-                  min="1"
-                  max="10"
-                  value={days}
-                  onChange={(e) => deadline(+e.target.value)}
-                />
-              </label>
-              <label>
-                Quotes or stock · JSON
-                <input
-                  type="file"
-                  accept=".json"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0]
-                    e.target.value = ""
-                    if (!f) return
-                    try {
-                      if (f.size > 50000) throw Error()
-                      const q = JSON.parse(await f.text())
-                      if (
-                        q?.sku === "BRK-42" &&
-                        Array.isArray(q.depots) &&
-                        q.depots.length &&
-                        q.depots.every(
-                          (d: { name: string; stock: number }) =>
-                            typeof d.name === "string" &&
-                            d.name.trim() &&
-                            Number.isSafeInteger(d.stock) &&
-                            d.stock >= 0
-                        )
-                      ) {
-                        load(q.depots)
-                        select(0)
-                        fail(false)
-                        return
-                      }
-                      if (
-                        !Array.isArray(q) ||
-                        !q.length ||
-                        q.length > 50 ||
-                        !q.every(valid)
-                      )
-                        throw Error()
-                      set(q)
-                      fail(false)
-                    } catch {
-                      fail(true)
-                    }
-                  }}
-                />
-              </label>
-              {error && (
-                <p role="alert">
-                  Invalid file. Check the quote format in the README.
-                </p>
-              )}
-              <button
-                className="quiet"
-                onClick={() => {
-                  load(defaults)
-                  set(sample)
-                  fail(false)
-                  select(0)
-                  limit(4800)
-                  deadline(5)
-                }}
+        <div className="title">
+          <div>
+            <div className="ref">RFQ-2048　 /　 Fleet maintenance</div>
+            <h1>Brake kit replenishment</h1>
+          </div>
+          <ol>
+            {["Compare bids", "Review order", "Approved"].map((x, i) => (
+              <li
+                key={x}
+                className={
+                  i <= (approved ? 2 : review ? 1 : 0) ? "current" : ""
+                }
               >
-                Restore example
-              </button>
-            </fieldset>
-          </aside>
+                <b>{i + 1}</b>
+                {x}
+              </li>
+            ))}
+          </ol>
+        </div>
+        <fieldset disabled={locked}>
+          <label>
+            Warehouse
+            <select value={site} onChange={(e) => select(+e.target.value)}>
+              {depots.map((x, i) => (
+                <option value={i} key={i}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Budget (EUR)
+            <input
+              type="number"
+              min="1"
+              step="0.01"
+              value={budget || ""}
+              onChange={(e) => limit(+e.target.value)}
+            />
+          </label>
+          <label>
+            Delivery deadline
+            <select value={days} onChange={(e) => deadline(+e.target.value)}>
+              {Array.from({ length: 10 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1} {i ? "days" : "day"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="button">
+            ↑　Import JSON
+            <input
+              type="file"
+              accept=".json"
+              onChange={async (e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ""
+                if (!f) return
+                try {
+                  if (f.size > 50000) throw Error()
+                  const q = JSON.parse(await f.text())
+                  if (
+                    q?.sku === "BRK-42" &&
+                    Array.isArray(q.depots) &&
+                    q.depots.length &&
+                    q.depots.every(
+                      (d: { name: string; stock: number }) =>
+                        typeof d.name === "string" &&
+                        d.name.trim() &&
+                        Number.isSafeInteger(d.stock) &&
+                        d.stock >= 0
+                    )
+                  ) {
+                    load(q.depots)
+                    select(0)
+                    fail(false)
+                    return
+                  }
+                  if (
+                    !Array.isArray(q) ||
+                    !q.length ||
+                    q.length > 50 ||
+                    !q.every(valid)
+                  )
+                    throw Error()
+                  set(q)
+                  fail(false)
+                } catch {
+                  fail(true)
+                }
+              }}
+            />
+          </label>
+          {error && (
+            <p role="alert">
+              Invalid file. Check the JSON format in the README.
+            </p>
+          )}
+          <button
+            className="quiet"
+            onClick={() => {
+              load(defaults)
+              set(sample)
+              fail(false)
+              select(0)
+              limit(4800)
+              deadline(5)
+            }}
+          >
+            Reset
+          </button>
+        </fieldset>
+        <div className="workspace">
           <section>
             <article>
-              <small>
-                {location.toUpperCase()}　/　{stock} IN STOCK
-              </small>
-              <h2>
-                {qty} kits needed{" "}
-                <mark>
-                  {offers.filter((q) => q.reason === "Eligible").length}{" "}
-                  eligible
-                </mark>
-              </h2>
-              {offers.map((q, i) => (
-                <div
-                  key={i}
-                  className={"offer " + (q === winner ? "active" : "")}
-                >
-                  <div>
-                    <strong>{q.supplier}</strong>
-                    {eur(q.unit)} each + {eur(q.shipping)} freight
-                  </div>
-                  <div>
-                    <strong>{q.days} days</strong>
-                    {q.capacity} available
-                  </div>
-                  <div>
-                    <strong>{eur(q.total)}</strong>
-                    {q === winner ? "Best eligible" : q.reason}
-                  </div>
-                  <div
-                    className="bar"
-                    style={{
-                      width:
-                        (100 * q.total) / offers[offers.length - 1].total + "%",
-                    }}
-                  />
-                </div>
-              ))}
+              <div className="row">
+                <h2>
+                  Supplier bids <small>{offers.length}</small>
+                </h2>
+                <label>
+                  Sort by{" "}
+                  <select
+                    value={sort}
+                    onChange={(e) =>
+                      order(e.target.value === "days" ? "days" : "total")
+                    }
+                  >
+                    <option value="total">Total cost</option>
+                    <option value="days">Lead time</option>
+                  </select>
+                </label>
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "Supplier",
+                        "Available",
+                        "Unit price",
+                        "Freight",
+                        "Delivery",
+                        "Total",
+                        "Decision",
+                      ].map((x) => (
+                        <th key={x}>{x}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sorted.map((q, i) => (
+                      <tr key={i} className={winner === q ? "selected" : ""}>
+                        <td data-label="Supplier">
+                          <b>{q.supplier}</b>
+                        </td>
+                        <td data-label="Available">{q.capacity}</td>
+                        <td data-label="Unit price">{eur(q.unit)}</td>
+                        <td data-label="Freight">{eur(q.shipping)}</td>
+                        <td data-label="Delivery">{q.days} d</td>
+                        <td data-label="Total">
+                          <b>{eur(q.total)}</b>
+                        </td>
+                        <td data-label="Decision">
+                          <span
+                            className={
+                              winner === q
+                                ? "best"
+                                : q.reason === "Eligible"
+                                  ? "ok"
+                                  : "bad"
+                            }
+                          >
+                            {winner === q ? "Best bid" : q.reason}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!offers.length && (
+                <p className="empty">
+                  {qty ? "Enter a valid budget." : "Stock target already met."}
+                </p>
+              )}
+              <div className="caption">
+                Prices include freight for {qty} kits. Only bids that cover the
+                entire order qualify.
+              </div>
             </article>
-            <article aria-live="polite">
+            {offers.length > 0 && (
+              <article>
+                <div className="row">
+                  <h2>Delivery schedule</h2>
+                  <span className="legend">Deadline · day {days}</span>
+                </div>
+                <div className="chart">
+                  {sorted.map((q, i) => (
+                    <div key={i} className="lane">
+                      <b>{q.supplier}</b>
+                      <div className="track">
+                        <i
+                          style={{
+                            width: (100 * q.days) / horizon + "%",
+                            background:
+                              q.days > days
+                                ? "#cc793a"
+                                : winner === q
+                                  ? "#12745a"
+                                  : "#91bda9",
+                          }}
+                        />
+                        <em style={{ left: (100 * days) / horizon + "%" }} />
+                      </div>
+                      <span>{q.days} d</span>
+                    </div>
+                  ))}
+                </div>
+                {winner &&
+                  offers[0].reason === "Too late" &&
+                  offers[0].total < winner.total && (
+                    <div className="caption">
+                      {offers[0].supplier} costs{" "}
+                      {eur(winner.total - offers[0].total)} less but misses the
+                      deadline by {offers[0].days - days} d.
+                    </div>
+                  )}
+              </article>
+            )}
+          </section>
+          <aside aria-live="polite">
+            <div className="row">
+              <h2>
+                {approved
+                  ? "Purchase order"
+                  : review
+                    ? "Review order"
+                    : "Order summary"}
+              </h2>
               <small>
                 {approved
-                  ? "APPROVED LOCALLY"
-                  : winner
-                    ? "PURCHASE ORDER　/　DRAFT"
-                    : "ORDER BLOCKED"}
+                  ? "Approved"
+                  : review
+                    ? "Review"
+                    : winner
+                      ? "Draft"
+                      : "Blocked"}
               </small>
+            </div>
+            <div className="summary">
+              <b>Brake kit · BRK-42</b>
+              <p>{location} warehouse</p>
+              <dl>
+                <dt>Stock on hand</dt>
+                <dd>{stock} / 150</dd>
+                <dt>Order quantity</dt>
+                <dd>{qty} kits</dd>
+              </dl>
               {winner ? (
                 <>
+                  <hr />
+                  <p>Selected supplier</p>
                   <h2>
                     {winner.supplier} · {eur(winner.total)}
                   </h2>
+                  <dl>
+                    <dt>
+                      {qty} × {eur(winner.unit)}
+                    </dt>
+                    <dd>{eur(qty * winner.unit)}</dd>
+                    <dt>Freight</dt>
+                    <dd>{eur(winner.shipping)}</dd>
+                    <dt>Arrival</dt>
+                    <dd>Day {winner.days}</dd>
+                  </dl>
+                  <hr />
+                  <div className="total">
+                    Total <b>{eur(winner.total)}</b>
+                  </div>
+                  <meter
+                    min={0}
+                    max={Math.round(budget * 100)}
+                    value={winner.total}
+                    aria-label="Budget used"
+                  />
                   <p>
-                    {eur(Math.round(budget * 100) - winner.total)} left in
-                    budget. Lowest delivered price within {days} days.
+                    {eur(remaining)} remaining of{" "}
+                    {eur(Math.round(budget * 100))}
                   </p>
                   {approved ? (
                     <>
                       <a
-                        className="button"
+                        className="primary button"
                         download="BRK-42.json"
                         href={
                           "data:application/json;charset=utf-8," +
@@ -235,29 +379,46 @@ export default function Sourcing() {
                       >
                         Download PO ↓
                       </a>
-                      <button className="quiet" onClick={() => approve(false)}>
+                      <button
+                        onClick={() => {
+                          approve(false)
+                          show(false)
+                        }}
+                      >
                         Start over
                       </button>
                     </>
+                  ) : review ? (
+                    <>
+                      <button className="primary" onClick={() => approve(true)}>
+                        Approve demo order
+                      </button>
+                      <button onClick={() => show(false)}>Edit request</button>
+                    </>
                   ) : (
-                    <button disabled={error} onClick={() => approve(true)}>
-                      Approve demo order →
+                    <button
+                      className="primary"
+                      disabled={error}
+                      onClick={() => show(true)}
+                    >
+                      Review order →
                     </button>
                   )}
                 </>
               ) : (
-                <p>
-                  {qty
-                    ? "No eligible offer. Check budget, stock and deadline."
-                    : "Stock target already met."}
-                </p>
+                <>
+                  <h2>Order blocked</h2>
+                  <p>
+                    {qty
+                      ? "No eligible bid. Check availability, budget and deadline."
+                      : "Stock target already met."}
+                  </p>
+                </>
               )}
-            </article>
-          </section>
+              <p className="notice">Simulation only. No order is sent.</p>
+            </div>
+          </aside>
         </div>
-        <footer>
-          Vladislav Grigorev　 /　 Local simulation · No orders sent
-        </footer>
       </main>
     </div>
   )
