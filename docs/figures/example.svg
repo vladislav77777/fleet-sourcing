@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" width="1200" height="455" viewBox="0 0 1200 455" font-family="Arial, Helvetica, sans-serif">
+<title>Berlin · minimum delivered cost for 118 kits at each deadline</title>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#565b54" stroke-width="1.3"/></marker><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="#cdcec6"/></pattern></defs>
+<rect x="0" y="0" width="1200" height="455" rx="0" fill="#f6f5ef" stroke="none" stroke-width="2"/>
+<defs><pattern id="diagonal" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7L7 0" stroke="#f59c79" stroke-width="1"/></pattern></defs>
+<text x="48" y="51" font-size="19" fill="#d93d0c" font-weight="600" text-anchor="start" font-family="Consolas, Courier New, monospace" letter-spacing="1">BERLIN    /    118 KITS</text><text x="1150" y="53" font-size="26" fill="#20231f" font-weight="600" text-anchor="end">Lowest delivered cost</text>
+<path d="M144 100V378" stroke="#cdcec6" stroke-width="1" fill="none" stroke-dasharray="4 5"/><text x="144" y="418" font-size="22" fill="#565b54" font-weight="400" text-anchor="middle">Day 2</text>
+<path d="M292 100V378" stroke="#cdcec6" stroke-width="1" fill="none" stroke-dasharray="4 5"/><text x="292" y="418" font-size="22" fill="#565b54" font-weight="400" text-anchor="middle">Day 3</text>
+<path d="M440 100V378" stroke="#cdcec6" stroke-width="1" fill="none" stroke-dasharray="4 5"/><text x="440" y="418" font-size="22" fill="#565b54" font-weight="400" text-anchor="middle">Day 4</text>
+<path d="M588 100V378" stroke="#cdcec6" stroke-width="1" fill="none" stroke-dasharray="4 5"/><text x="588" y="418" font-size="22" fill="#d93d0c" font-weight="700" text-anchor="middle">Day 5</text>
+<path d="M736 100V378" stroke="#cdcec6" stroke-width="1" fill="none" stroke-dasharray="4 5"/><text x="736" y="418" font-size="22" fill="#565b54" font-weight="400" text-anchor="middle">Day 6</text>
+<path d="M884 100V378" stroke="#cdcec6" stroke-width="1" fill="none" stroke-dasharray="4 5"/><text x="884" y="418" font-size="22" fill="#565b54" font-weight="400" text-anchor="middle">Day 7</text>
+<path d="M1032 100V378" stroke="#cdcec6" stroke-width="1" fill="none" stroke-dasharray="4 5"/><text x="1032" y="418" font-size="22" fill="#565b54" font-weight="400" text-anchor="middle">Day 8</text>
+<path d="M68 115H1132" stroke="#d93d0c" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/><text x="1130" y="102" font-size="21" fill="#d93d0c" font-weight="500" text-anchor="end">€4,800 budget</text>
+<rect x="588" y="252" width="444" height="89" rx="0" fill="url(#diagonal)" stroke="none" stroke-width="2"/>
+<path d="M68 378H1132" stroke="#20231f" stroke-width="1.5" fill="none" />
+<path d="M144 137 H292 V211 H440 V252 H736 V318 H1032 V341H1130" stroke="#20231f" stroke-width="4" fill="none" />
+<circle cx="144" cy="137" r="7" stroke="#20231f" stroke-width="3" fill="#f6f5ef"/><text x="158" y="176" font-size="23" fill="#20231f" font-weight="700" text-anchor="start">€4,708.20</text><circle cx="292" cy="211" r="7" stroke="#20231f" stroke-width="3" fill="#f6f5ef"/><text x="306" y="196" font-size="23" fill="#20231f" font-weight="700" text-anchor="start">€4,391.80</text><circle cx="440" cy="252" r="7" stroke="#20231f" stroke-width="3" fill="#f6f5ef"/><text x="454" y="237" font-size="23" fill="#20231f" font-weight="700" text-anchor="start">€4,218.60</text><circle cx="736" cy="318" r="7" stroke="#20231f" stroke-width="3" fill="#f6f5ef"/><text x="750" y="303" font-size="23" fill="#20231f" font-weight="700" text-anchor="start">€3,935.60</text><circle cx="1032" cy="341" r="7" stroke="#20231f" stroke-width="3" fill="#f6f5ef"/><text x="1074" y="288" font-size="23" fill="#20231f" font-weight="700" text-anchor="middle">€3,837.00</text>
+<circle cx="588" cy="252" r="9" stroke="#d93d0c" stroke-width="2" fill="#ff602e"/>
+<text x="830" y="177" font-size="34" fill="#d93d0c" font-weight="700" text-anchor="middle">Save €381.60</text><text x="830" y="211" font-size="22" fill="#565b54" font-weight="400" text-anchor="middle">by moving from day 5 to day 8</text>
+</svg>
