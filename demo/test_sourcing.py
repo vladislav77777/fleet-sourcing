@@ -1,93 +1,124 @@
 import asyncio
-import os
-import tempfile
 import unittest
-from unittest.mock import patch
-
-with (
-    tempfile.TemporaryDirectory() as state,
-    patch.dict(os.environ, STATE_DIRECTORY=state),
-):
-    from demo import server
+from unittest.mock import patch, AsyncMock
+import httpx
+from pydantic import ValidationError
+from demo import agents, worker
+from demo.planning import CATALOG, Review, allocations, finalists
+from demo.workflow import ROLES
 
 
 class SourcingTests(unittest.TestCase):
     def setUp(self):
-        self.data = server.Review(
+        self.data = Review(
             warehouse="Berlin",
             stock=32,
             days=5,
             budget=480000,
+            brief="Balance cost and speed",
             premium=15,
-            quotes=[
-                {k: v for k, v in q.items() if k != "onTime"} for q in server.CATALOG
-            ],
+            quotes=[{k: v for k, v in q.items() if k != "onTime"} for q in CATALOG],
         )
-        self.bids = [
-            q
-            for q in server.evaluate(self.data.model_dump())
-            if q["reason"] == "Eligible"
-        ]
-
-    def choose(self, priority, decision="B"):
-        self.data.priority = priority
-        with patch.object(
-            server,
-            "infer",
-            side_effect=[("A", 1, "test"), ("B", 1, "test"), (decision, 1, "test")],
-        ):
-            return asyncio.run(server.source(self.bids, self.data))
 
     def test_strict_priorities(self):
-        self.assertEqual(len(self.bids), 6)
-        for priority, supplier in [
-            ("speed", "Orbit Supply"),
-            ("history", "Meuse Components"),
-            ("cost", "Axle Works"),
+        plans = allocations(self.data)
+        for priority, metric in [
+            ("speed", lambda p: p["leadDays"]),
+            ("cost", lambda p: p["totalCents"]),
+            ("history", lambda p: -p["history"]),
         ]:
-            with self.subTest(priority=priority):
-                winner, report = self.choose(priority)
-                self.assertEqual(winner["supplier"], supplier)
-                self.assertEqual(report["tool"], "Policy selection")
-
-    def test_agent_has_a_real_choice(self):
-        self.assertNotEqual(
-            self.choose("balanced", "A")[0], self.choose("balanced", "B")[0]
-        )
+            self.data.priority = priority
+            self.assertEqual(
+                finalists(self.data, plans, "A", "B"), [min(plans, key=metric)]
+            )
 
     def test_premium_protects_the_order(self):
         self.data.premium = 0
-        self.assertEqual(self.choose("speed")[0], self.bids[0])
+        plans = allocations(self.data)
+        self.assertTrue(plans)
+        self.assertEqual(len({p["totalCents"] for p in plans}), 1)
+
+    def test_split_includes_freight_and_has_enough_stock(self):
+        self.data.quotes = self.data.quotes[1:3]
+        for q in self.data.quotes:
+            q.capacity = 70
+        plans = allocations(self.data)
+        self.assertEqual(len(plans), 1)
+        self.assertEqual([x["quantity"] for x in plans[0]["lines"]], [70, 48])
+        self.assertEqual(plans[0]["totalCents"], 70 * 3520 + 6500 + 48 * 3990)
+        self.data.budget = plans[0]["totalCents"] - 1
+        self.assertEqual(allocations(self.data), [])
+
+    def test_exclude_withdrawn_supplier(self):
+        bad = allocations(self.data)[0]["lines"][0]["supplier"]
+        replacements = allocations(self.data, bad)
+        self.assertTrue(replacements)
+        self.assertFalse(
+            any(l["supplier"] == bad for p in replacements for l in p["lines"])
+        )
+
+    def test_reject_duplicate_and_untyped(self):
+        for entry in [
+            self.data.quotes[0].model_dump(),
+            dict(self.data.quotes[0].model_dump(), unit="123"),
+        ]:
+            with self.assertRaises(ValidationError):
+                Review.model_validate(
+                    dict(
+                        self.data.model_dump(),
+                        quotes=[self.data.quotes[0].model_dump(), entry],
+                    )
+                )
 
     def test_invalid_tool_is_rejected(self):
-        with self.assertRaises(server.HTTPException):
-            self.choose("balanced", "Z")
+        response = httpx.Response(
+            200,
+            request=httpx.Request("POST", "http://test"),
+            json={"model": "demo", "choices": [{"message": {"content": "C"}}]},
+        )
+        with patch.object(agents, "check_capacity"), patch(
+            "httpx.AsyncClient.post", new=AsyncMock(return_value=response)
+        ), self.assertRaises(ValueError):
+            asyncio.run(agents.choose("Budget", "context", {"A": "Check headroom"}))
 
     def test_team_delivers_evidence_before_choice(self):
-        events = []
-        with patch.object(
-            server,
-            "infer",
-            side_effect=[("A", 1, "test"), ("B", 1, "test"), ("C", 1, "test")],
-        ) as infer:
-            winner, report = asyncio.run(
-                server.source(self.bids, self.data, events.append)
-            )
-        self.assertEqual(
-            [e["active"] for e in events if "active" in e],
-            ["Logistics", "Supplier risk", "Buyer"],
-        )
-        self.assertEqual([e["step"] for e in events if "step" in e], report["steps"])
-        self.assertIn("4708.20", infer.call_args_list[1].args[0])
-        self.assertIn("4391.80", infer.call_args_list[2].args[0])
-        self.assertEqual(winner["supplier"], "Meuse Components")
+        async def simulate(letter):
+            ctx = dict(request=self.data.model_dump(), results={}, excluded="")
 
-    def test_risk_agent_checks_another_vendor(self):
-        with patch.object(
-            server,
-            "infer",
-            side_effect=[("A", 1, "test"), ("A", 1, "test"), ("A", 1, "test")],
+            async def answer(*args, **kwargs):
+                key = letter if len(ctx["results"]) == 5 else "A"
+                return httpx.Response(
+                    200,
+                    request=httpx.Request("POST", "http://test"),
+                    json={"model": "test", "choices": [{"message": {"content": key}}]},
+                )
+
+            with patch.object(agents, "check_capacity"), patch(
+                "httpx.AsyncClient.post", side_effect=answer
+            ) as infer, patch.object(worker.storage, "current_stock", return_value=32):
+                for role in ROLES:
+                    ctx["results"][role] = await worker.assess(role, ctx)
+                for i, role in enumerate(ROLES[:-1]):
+                    self.assertIn(
+                        ctx["results"][role]["finding"],
+                        infer.call_args_list[i + 1].kwargs["json"]["messages"][0][
+                            "content"
+                        ],
+                    )
+            return ctx["results"][ROLES[-1]]["proposal"]
+
+        a, b = asyncio.run(simulate("A")), asyncio.run(simulate("B"))
+        self.assertNotEqual(a["lines"], b["lines"])
+        self.assertEqual(a["selection"], "Agent")
+
+    def test_capacity_gate(self):
+        with patch.object(agents.Path, "exists", return_value=True), patch.object(
+            agents.Path, "read_text", return_value="MemAvailable: 600000 kB"
+        ), patch.object(
+            agents, "cpu_sample", side_effect=[(0, 0), (100, 80)]
+        ), patch.object(
+            agents.asyncio, "sleep"
+        ), self.assertRaises(
+            RuntimeError
         ):
-            _, report = asyncio.run(server.source(self.bids, self.data))
-        self.assertIn("Orbit Supply", report["steps"][1]["finding"])
-        self.assertNotIn("Orbit Supply", report["steps"][2]["finding"])
+            asyncio.run(agents.check_capacity())

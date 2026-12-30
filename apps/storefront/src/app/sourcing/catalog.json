@@ -190,5 +190,213 @@
     "days": 6,
     "capacity": 260,
     "onTime": 96
+  },
+  {
+    "supplier": "Baltic Lane",
+    "unit": 3586,
+    "shipping": 1800,
+    "days": 2,
+    "capacity": 43,
+    "onTime": 87
+  },
+  {
+    "supplier": "Sona Components",
+    "unit": 3723,
+    "shipping": 3230,
+    "days": 5,
+    "capacity": 62,
+    "onTime": 94
+  },
+  {
+    "supplier": "Weser Forge",
+    "unit": 3860,
+    "shipping": 4660,
+    "days": 8,
+    "capacity": 81,
+    "onTime": 89
+  },
+  {
+    "supplier": "Depot 19",
+    "unit": 3997,
+    "shipping": 6090,
+    "days": 4,
+    "capacity": 100,
+    "onTime": 96
+  },
+  {
+    "supplier": "Berg Axles",
+    "unit": 4134,
+    "shipping": 7520,
+    "days": 7,
+    "capacity": 119,
+    "onTime": 91
+  },
+  {
+    "supplier": "Mainland Brake",
+    "unit": 4271,
+    "shipping": 8950,
+    "days": 3,
+    "capacity": 138,
+    "onTime": 98
+  },
+  {
+    "supplier": "Vale Fasteners",
+    "unit": 3674,
+    "shipping": 10380,
+    "days": 6,
+    "capacity": 157,
+    "onTime": 93
+  },
+  {
+    "supplier": "Delta Hub",
+    "unit": 3811,
+    "shipping": 11810,
+    "days": 2,
+    "capacity": 176,
+    "onTime": 88
+  },
+  {
+    "supplier": "Orion Coils",
+    "unit": 3948,
+    "shipping": 1800,
+    "days": 5,
+    "capacity": 195,
+    "onTime": 95
+  },
+  {
+    "supplier": "Saar Logistics",
+    "unit": 4085,
+    "shipping": 3230,
+    "days": 8,
+    "capacity": 214,
+    "onTime": 90
+  },
+  {
+    "supplier": "Volta Auto",
+    "unit": 4222,
+    "shipping": 4660,
+    "days": 4,
+    "capacity": 233,
+    "onTime": 97
+  },
+  {
+    "supplier": "Dune Spares",
+    "unit": 3625,
+    "shipping": 6090,
+    "days": 7,
+    "capacity": 252,
+    "onTime": 92
+  },
+  {
+    "supplier": "Essen Kit",
+    "unit": 3762,
+    "shipping": 7520,
+    "days": 3,
+    "capacity": 271,
+    "onTime": 87
+  },
+  {
+    "supplier": "Rotor Haus",
+    "unit": 3899,
+    "shipping": 8950,
+    "days": 6,
+    "capacity": 46,
+    "onTime": 94
+  },
+  {
+    "supplier": "Prado Supply",
+    "unit": 4036,
+    "shipping": 10380,
+    "days": 2,
+    "capacity": 65,
+    "onTime": 89
+  },
+  {
+    "supplier": "Urban Wheels",
+    "unit": 4173,
+    "shipping": 11810,
+    "days": 5,
+    "capacity": 84,
+    "onTime": 96
+  },
+  {
+    "supplier": "Mitte Parts",
+    "unit": 4310,
+    "shipping": 1800,
+    "days": 8,
+    "capacity": 103,
+    "onTime": 91
+  },
+  {
+    "supplier": "Douro Trade",
+    "unit": 3713,
+    "shipping": 3230,
+    "days": 4,
+    "capacity": 122,
+    "onTime": 98
+  },
+  {
+    "supplier": "Delft Brake",
+    "unit": 3850,
+    "shipping": 4660,
+    "days": 7,
+    "capacity": 141,
+    "onTime": 93
+  },
+  {
+    "supplier": "Velo Line",
+    "unit": 3987,
+    "shipping": 6090,
+    "days": 3,
+    "capacity": 160,
+    "onTime": 88
+  },
+  {
+    "supplier": "Ridge Foundry",
+    "unit": 4124,
+    "shipping": 7520,
+    "days": 6,
+    "capacity": 179,
+    "onTime": 95
+  },
+  {
+    "supplier": "City Rotors",
+    "unit": 4261,
+    "shipping": 8950,
+    "days": 2,
+    "capacity": 198,
+    "onTime": 90
+  },
+  {
+    "supplier": "Metro Bolt",
+    "unit": 3664,
+    "shipping": 10380,
+    "days": 5,
+    "capacity": 217,
+    "onTime": 97
+  },
+  {
+    "supplier": "Talos Motors",
+    "unit": 3801,
+    "shipping": 11810,
+    "days": 8,
+    "capacity": 236,
+    "onTime": 92
+  },
+  {
+    "supplier": "Boreal Hub",
+    "unit": 3938,
+    "shipping": 1800,
+    "days": 4,
+    "capacity": 255,
+    "onTime": 87
+  },
+  {
+    "supplier": "Havel Parts",
+    "unit": 4075,
+    "shipping": 3230,
+    "days": 7,
+    "capacity": 274,
+    "onTime": 94
   }
 ]

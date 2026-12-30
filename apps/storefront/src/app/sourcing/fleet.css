@@ -1148,3 +1148,84 @@ body {
     font-size: 17px;
   }
 }
+
+.fleet .workflow,
+.fleet .drill {
+  display: block;
+  padding: 16px 18px;
+  border-left: 3px solid var(--accent);
+  background: #fff;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.fleet .drill input {
+  width: auto;
+  accent-color: var(--accent);
+  margin-right: 8px;
+}
+.fleet .workflow code {
+  font-size: 12px;
+}
+.fleet .workflow summary {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fleet .workflow p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.fleet .workflow .original {
+  padding: 10px 0;
+  color: #9b3313;
+}
+.fleet .allocation {
+  border-top: 1px solid var(--line);
+  margin: 12px 0;
+  padding-top: 12px;
+}
+.fleet .allocation > div {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+.fleet .allocation > div b {
+  margin-left: auto;
+}
+.fleet .routing {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 8px;
+}
+.fleet .routing button:nth-child(3):after {
+  display: none;
+}
+.fleet .workshop [aria-live] {
+  max-height: 270px;
+  overflow: auto;
+}
+.fleet .workshop .lead small {
+  flex-shrink: 0;
+}
+.fleet .workflow [role="status"] {
+  color: #963010;
+}
+.fleet main > small a {
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .fleet .routing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .fleet .routing button:after {
+    display: none;
+  }
+  .fleet .workshop .lead {
+    flex-wrap: wrap;
+  }
+  .fleet footer {
+    flex-wrap: wrap;
+  }
+}

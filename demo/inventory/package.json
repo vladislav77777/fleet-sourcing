@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "dependencies": {
+    "@medusajs/inventory": "2.25.7",
+    "@medusajs/framework": "2.25.7",
+    "@medusajs/modules-sdk": "2.25.7",
+    "pg": "8.16.3"
+  }
+}

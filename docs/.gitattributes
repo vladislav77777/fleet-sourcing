@@ -1,0 +1,3 @@
+# Preserve byte offsets in PDF and hashes in the exported Next.js bundles.
+*.pdf binary
+_next/** -text -diff linguist-generated=true

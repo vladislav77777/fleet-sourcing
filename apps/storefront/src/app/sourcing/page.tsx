@@ -1,30 +1,16 @@
 "use client"
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react"
 import React, { useState } from "react"
-import { rank, valid, type Quote } from "./policy"
+import { rank, type Quote } from "./policy"
 import "./fleet.css"
-import {
-  request,
-  type PurchaseOrder,
-  type AgentEvent,
-  type Handoff,
-} from "./desk"
+import { request, roles, type Depot, type Run } from "./desk"
 import sample from "./catalog.json"
 const strategies = [
   "Choose the lowest price",
   "Choose the fastest delivery",
   "Prefer the most reliable delivery record",
 ]
-const defaults = [
-  { name: "Berlin", stock: 32 },
-  { name: "Hamburg", stock: 8 },
-  { name: "Leipzig", stock: 90 },
-  { name: "Dresden", stock: 48 },
-  { name: "Cologne", stock: 64 },
-  { name: "Bremen", stock: 22 },
-  { name: "Munich", stock: 15 },
-  { name: "Frankfurt", stock: 72 },
-]
+const defaults: Depot[] = [{ name: "Loading Medusa…", stock: 0 }]
 const eur = (n: number) =>
   (n / 100).toLocaleString("en-IE", { style: "currency", currency: "EUR" })
 export default function Sourcing() {
@@ -32,10 +18,8 @@ export default function Sourcing() {
     [days, deadline] = useState(5),
     [budget, limit] = useState(4800),
     [quotes, set] = useState<Quote[]>(sample),
-    [approved, approve] = useState(false),
-    [error, fail] = useState(false)
-  const [review, show] = useState(false),
-    [sort, order] = useState<"days" | "total">("total")
+    [drill, setDrill] = useState(true)
+  const [sort, order] = useState<"days" | "total">("total")
   const [depots, load] = useState(defaults)
   const stock = depots[site].stock,
     qty = Math.max(0, 150 - stock),
@@ -49,78 +33,139 @@ export default function Sourcing() {
   const [premium, allow] = useState(15)
   const [query, search] = useState("")
   const [filter, refine] = useState("Eligible")
-  const [previous, remember] = useState<PurchaseOrder | null>(null)
-
-  const [po, setOrder] = useState<PurchaseOrder | null>(null)
-  const matches = (q: (typeof offers)[number], r: PurchaseOrder) =>
-    q.supplier === r.supplier &&
-    q.total === r.totalCents &&
-    q.days === r.leadDays &&
-    q.unit === r.unitCents &&
-    q.shipping === r.shippingCents
-  const winner = po ? eligible.find((q) => matches(q, po)) : eligible[0]
-  const [busy, wait] = useState(false)
+  const [run, setRun] = useState<Run | null>(null)
+  const [sending, send] = useState(false)
+  const [ready, setReady] = useState(false)
   const [failure, failRequest] = useState("")
-  const [updates, receive] = useState<AgentEvent[]>([])
   const [selectedRole, highlight] = useState("")
-  async function submit(accept: boolean) {
-    if (!accept) {
-      changeView("Team")
-      receive([])
-      highlight("")
-      window.requestAnimationFrame(() =>
-        document.querySelector(".switcher")?.scrollIntoView({ block: "start" })
+  const [upload, setUpload] = useState<Quote[]>([])
+  const [fileName, setFileName] = useState("")
+  const busy = !!(sending || run?.status === "running")
+  const approved = run?.status === "approved"
+  const review = !!run?.proposal
+  const plan = run?.proposal
+  const winner = plan
+    ? eligible.find(
+        (q) => plan.lines.length === 1 && plan.lines[0].supplier === q.supplier
       )
+    : eligible[0]
+  function restore(next: Run | null, locations: Depot[]) {
+    if (!next || next.status === "withdrawn") {
+      setRun(null)
+      return
     }
-    wait(true)
-    failRequest("")
-    try {
-      const response = await request<PurchaseOrder>(
-        accept ? "approve/" + po?.id : "review",
-        accept
-          ? {}
-          : {
-              warehouse: location,
-              brief: brief.trim(),
-              premium,
-              priority,
-              stock,
-              days,
-              budget: Math.round(budget * 100),
-              quotes: quotes.map(
-                ({ supplier, unit, shipping, days, capacity }) => ({
-                  supplier,
-                  unit,
-                  shipping,
-                  days,
-                  capacity,
-                })
-              ),
-            },
-        accept ? undefined : (event) => receive((list) => [...list, event])
+    const d = next.request
+    select(
+      Math.max(
+        0,
+        locations.findIndex((x) => x.name === d.warehouse)
       )
-      if (
-        !eligible.some((q) => matches(q, response)) ||
-        response.totalCents * 100 > eligible[0].total * (100 + premium) ||
-        (accept && response.id !== po?.id) ||
-        response.quantity !== qty
-      )
-        throw Error("Quote changed. Review the bids again.")
-      search("")
-      refine("Eligible")
-      setOrder(response)
-      if (!accept) {
-        changeView("Team")
-        highlight("")
+    )
+    limit(d.budget / 100)
+    deadline(d.days)
+    set(d.quotes)
+    setPriority(d.priority)
+    allow(d.premium)
+    instruct(d.brief)
+    setDrill(d.drill)
+    changeView("Team")
+    setRun(next)
+  }
+  React.useEffect(() => {
+    let alive = true
+    Promise.all([
+      request<{ depots: Depot[] }>("inventory"),
+      request<Run | null>("run"),
+    ])
+      .then(([{ depots }, state]) => {
+        if (!alive) return
+        load(depots)
+        restore(state, depots)
+        setReady(true)
+      })
+      .catch(() => {
+        if (alive)
+          failRequest(
+            "Could not load inventory or workflow. Reload to reconnect."
+          )
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+  React.useEffect(() => {
+    if (!run || run.status !== "running" || sending) return
+    let alive = true
+    let timer: number
+    async function poll() {
+      try {
+        const next = await request<Run | null>("run")
+        if (!alive) return
+        if (next?.id !== run?.id) {
+          failRequest("Request replaced. Reload to reconnect.")
+          return
+        }
+        setRun(next)
+        failRequest("")
+        if (next?.status !== "running") return
+      } catch {
+        if (alive) failRequest("Reconnecting to Temporal…")
       }
-      show(true)
-      approve(accept)
+      if (alive) timer = window.setTimeout(poll, 3000)
+    }
+    timer = window.setTimeout(poll, 1800)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [run?.id, run?.status, sending])
+  async function submit(action = "start") {
+    if (sending) return
+    send(true)
+    highlight("")
+    failRequest("")
+    changeView("Team")
+    try {
+      const next = run
+        ? await request<Run>("decision", {
+            action,
+            id: run.id,
+            version: run.version,
+          })
+        : await request<Run>("review", {
+            warehouse: location,
+            brief: brief.trim(),
+            premium,
+            priority,
+            stock,
+            days,
+            drill,
+            budget: Math.round(budget * 100),
+            quotes: quotes.map(
+              ({ supplier, unit, shipping, days, capacity }) => ({
+                supplier,
+                unit,
+                shipping,
+                days,
+                capacity,
+              })
+            ),
+          })
+      if (action === "withdraw") {
+        setRun(null)
+        changeView("Delivery")
+      } else restore(next, depots)
     } catch (err) {
-      failRequest(
-        err instanceof Error ? err.message : "Could not reach the server."
-      )
+      failRequest(err instanceof Error ? err.message : "Reload the request.")
+      try {
+        restore(await request<Run | null>("run"), depots)
+      } catch {
+        failRequest(
+          "Check the connection and reload. Your request may still be running."
+        )
+      }
     } finally {
-      wait(false)
+      send(false)
     }
   }
   const [elapsed, tick] = useState(0)
@@ -130,7 +175,7 @@ export default function Sourcing() {
     const id = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(id)
   }, [busy])
-  const locked = approved || review || busy
+  const locked = !ready || !!run || busy
   const scenarios = Array.from({ length: 10 }, (_, i) => ({
     limit: i + 1,
     bid: rank(quotes, qty, i + 1, Number.MAX_SAFE_INTEGER).find(
@@ -150,7 +195,6 @@ export default function Sourcing() {
   React.useEffect(() => {
     document.querySelector(".lanes")?.scrollTo(0, 0)
   }, [filter, query, sort, site, review, days, budget])
-  const remaining = winner ? Math.round(budget * 100) - winner.total : 0
 
   const [peek, hover] = useState<number | null>(null)
   const [detail, inspect] = useState<(typeof offers)[number] | null>(null)
@@ -172,24 +216,14 @@ export default function Sourcing() {
       failRequest("")
     }
   }
-  const messages: Handoff[] =
-    po?.agent.steps ?? updates.flatMap((e) => (e.step ? [e.step] : []))
-  const active = busy && !review ? updates[updates.length - 1]?.active : null
-  const roles = [
-    "Logistics",
-    "Supplier risk",
-    priority === "balanced" ? "Buyer" : "Priority rules",
-  ]
-  const change = () => {
-    receive([])
-    highlight("")
-    changeView("Delivery")
-    remember(approved ? null : po)
-    show(false)
-    setOrder(null)
-    approve(false)
-    failRequest("")
-  }
+  const messages = run?.steps ?? []
+  const active = run?.active
+  const cutoff = messages.findIndex((x) => x.sender === "Supplier")
+  const current = messages.filter(
+    (x, i) =>
+      i > cutoff ||
+      (roles.indexOf(x.sender) >= 0 && roles.indexOf(x.sender) < 2)
+  )
   return (
     <div className="fleet">
       <header>
@@ -273,7 +307,7 @@ export default function Sourcing() {
             </div>
             <fieldset disabled={locked}>
               <label>
-                Warehouse
+                Warehouse · Medusa
                 <select value={site} onChange={(e) => select(+e.target.value)}>
                   {depots.map((x, i) => (
                     <option value={i} key={i}>
@@ -306,74 +340,49 @@ export default function Sourcing() {
                 </select>
               </label>
               <label className="outline import">
-                Import JSON
+                Import quotes
                 <input
                   type="file"
-                  accept=".json"
+                  accept=".json,.pdf,.xlsx"
                   onChange={async (e) => {
                     const f = e.target.files?.[0]
                     e.target.value = ""
                     if (!f) return
                     try {
-                      if (f.size > 50000) throw Error()
-                      const q = JSON.parse(await f.text())
+                      const { readOffers } = await import("./documents")
+                      const bids = await readOffers(f)
                       if (
-                        q?.sku === "BRK-42" &&
-                        Array.isArray(q.depots) &&
-                        q.depots.length &&
-                        q.depots.every(
-                          (d: { name: string; stock: number }) =>
-                            typeof d.name === "string" &&
-                            d.name.trim() &&
-                            Number.isSafeInteger(d.stock) &&
-                            d.stock >= 0
-                        )
-                      ) {
-                        load(q.depots)
-                        select(0)
-                        fail(false)
-                        return
-                      }
-                      if (
-                        !Array.isArray(q) ||
-                        !q.length ||
-                        q.length > 50 ||
-                        !q.every(valid)
+                        !bids.length ||
+                        bids.length > 50 ||
+                        new Set(
+                          bids.map((q) => q.supplier.trim().toLowerCase())
+                        ).size !== bids.length
                       )
-                        throw Error()
-                      refine("All")
-                      search("")
-                      set(
-                        q.map((row: Quote) => ({
-                          ...row,
-                          supplier: row.supplier.trim(),
-                        }))
+                        throw Error("Choose 1–50 distinct suppliers.")
+                      setFileName(f.name)
+                      setUpload(bids)
+                      failRequest("")
+                    } catch (err) {
+                      failRequest(
+                        err instanceof Error ? err.message : "Cannot read file."
                       )
-                      fail(false)
-                    } catch {
-                      fail(true)
                     }
                   }}
                 />
               </label>
-              {error && (
-                <p role="alert">
-                  Invalid file. Check the JSON format in the README.
-                </p>
-              )}
               <button
                 className="reset"
                 onClick={() => {
                   failRequest("")
-                  remember(null)
+                  setDrill(true)
                   setPriority("balanced")
                   instruct("Balance delivery speed, reliability and cost")
                   allow(15)
                   search("")
                   refine("Eligible")
-                  load(defaults)
+
                   set(sample)
-                  fail(false)
+
                   select(0)
                   limit(4800)
                   deadline(5)
@@ -464,7 +473,10 @@ export default function Sourcing() {
               <div className="workshop">
                 <div className="lead">
                   <h2>
-                    {po?.agent.tool ??
+                    {(run?.order ||
+                      (run?.status === "review" && "Awaiting approval") ||
+                      (run?.status === "blocked" && "No allocation") ||
+                      undefined) ??
                       (busy
                         ? "Review in progress"
                         : failure
@@ -472,11 +484,12 @@ export default function Sourcing() {
                           : "Sourcing team")}
                   </h2>
                   <small>
-                    {po
-                      ? po.agent.model + " · " + po.agent.seconds + "s"
-                      : busy
-                        ? "Live · " + elapsed + "s"
-                        : eligible.length + " eligible"}
+                    {busy
+                      ? "Live · " + elapsed + "s"
+                      : run
+                        ? "PydanticAI · " +
+                          (messages.find((x) => x.model)?.model ?? "6 agents")
+                        : "6 agents"}
                   </small>
                 </div>
                 <p>
@@ -484,8 +497,8 @@ export default function Sourcing() {
                 </p>
                 <div className="routing">
                   {roles.map((name, i) => {
-                    const step = messages.find((item) => item.sender === name)
-                    const skipped = po && name === "Buyer" && !step
+                    const step = current.find((item) => item.sender === name)
+
                     return (
                       <button
                         key={name}
@@ -501,34 +514,38 @@ export default function Sourcing() {
                         <b>{name}</b>
                         <span>
                           {step?.tool ??
-                            (skipped
-                              ? "Single option"
-                              : active === name
+                            (active === name
                                 ? "Reviewing…"
                                 : [
-                                    "Delivery & stock",
-                                    "Check alternatives",
-                                    "Choose supplier",
+                                    "Demand cover",
+                                    "Read offers",
+                                    "Risk exposure",
+                                    "Split or single",
+                                    "Spend ceiling",
+                                    "Choose plan",
                                   ][i])}
                         </span>
                       </button>
                     )
                   })}
                 </div>
-                <div aria-live="polite">
-                  {messages.map((entry, i) =>
+                <div aria-live="polite">{[...messages].reverse().map((entry, i) =>
                     selectedRole &&
                     entry.sender !== selectedRole &&
-                    entry.recipient !== selectedRole ? null : (
+                    (roles.includes(entry.sender)?roles[roles.indexOf(entry.sender) + 1]:null) !==
+                      selectedRole ? null : (
                       <div className="handoff" key={i}>
                         <div>
                           <b>
-                            {entry.sender} → {entry.recipient}
+                            {entry.sender}{" "}
+                            {roles.includes(entry.sender)
+                              ? " → " +
+                                (roles[roles.indexOf(entry.sender) + 1] ??
+                                  "Operator")
+                              : ""}
                           </b>
                           <small>
-                            {entry.kind === "rule"
-                              ? "Rule"
-                              : entry.seconds + "s"}
+                            {!entry.model ? "Rule" : entry.seconds + "s"}
                           </small>
                         </div>
                         <span>
@@ -539,7 +556,7 @@ export default function Sourcing() {
                   )}
                   {active && (
                     <p role="status">
-                      {active} · {updates[updates.length - 1]?.task}
+                      {active} · {run?.excluded ? "Replanning" : "Working"}…
                     </p>
                   )}
                   {!messages.length && !busy && (
@@ -808,7 +825,7 @@ export default function Sourcing() {
             )}
           </div>
         </div>
-        {!review && !busy && (
+        {!run && !busy && (
           <fieldset className="brief" disabled={locked}>
             <label>
               Buyer instructions
@@ -854,65 +871,138 @@ export default function Sourcing() {
               )}
             </div>
             <span>
-              Review covers all {eligible.length} eligible quotes. The limit
-              applies above the cheapest eligible bid, within budget.
+              Single and split orders · up to two suppliers · premium measured
+              against the cheapest feasible plan.
             </span>
           </fieldset>
         )}
-        {review && po && (
-          <article className="report">
-            <small>
-              {po.agent.model} · {po.agent.seconds}s　 /　 PO-
-              {po.id.slice(0, 8)}
-            </small>
-            <h2>{po.agent.tool}</h2>
-            <p>{po.agent.finding}</p>
-            {po.agent.advice}
-            <p>
-              {po.agent.brief} · {po.agent.withinLimit} within the{" "}
-              {po.agent.premium}% limit
-            </p>
-            {view !== "Team" && (
-              <button onClick={() => changeView("Team")}>
-                View team decisions ↗
-              </button>
-            )}
-          </article>
+        {!run && (
+          <label className="drill">
+            <input
+              type="checkbox"
+              checked={drill}
+              disabled={locked}
+              onChange={(e) => setDrill(e.target.checked)}
+            />{" "}
+            Recovery demo · the first supplier withdraws after approval. Review
+            the revised plan before ordering.
+          </label>
         )}
-        {previous && (
-          <p>
-            Previous review · {previous.supplier} · {eur(previous.totalCents)} ·{" "}
-            {previous.quantity} kits to {previous.warehouse}
-          </p>
+        {run && (
+          <section className="workflow">
+            <div>
+              <strong>Temporal</strong>{" "}
+              <code title={run.run}>Run {run.run.slice(0, 8)}</code> ·{" "}
+              {run.status} {active && " / " + active}
+            </div>
+            {run.excluded && (
+              <p role="status">
+                {run.excluded} withdrew (simulated). Inventory and RFQ checks
+                retained.{" "}
+                {plan
+                  ? approved
+                    ? "Replacement confirmed."
+                    : "New approval required."
+                  : "Finding a replacement…"}
+              </p>
+            )}
+            {run.error && <p role="alert">{run.error}</p>}
+            {run.original && (
+              <div className="original">
+                Original ·{" "}
+                {run.original.lines.map((l) => l.supplier).join(" + ")} ·{" "}
+                {eur(run.original.totalCents)} · {run.original.leadDays} days
+              </div>
+            )}
+            {plan && (
+              <div className="allocation">
+                <h2>
+                  {approved
+                    ? run.order
+                    : run.original
+                      ? "Revised allocation"
+                      : "Proposed allocation"}
+                </h2>
+                {plan.lines.map((l) => (
+                  <div key={l.supplier}>
+                    <strong>{l.supplier}</strong>
+                    <span>
+                      {l.quantity} kits · {l.leadDays}d
+                    </span>
+                    <b>{eur(l.totalCents)}</b>
+                  </div>
+                ))}
+                <p>
+                  {plan.selection} selection ·{" "}
+                  {eur(plan.totalCents - plan.baseline)} above minimum ·{" "}
+                  {eur(ceiling - plan.totalCents)} left
+                  {run.original &&
+                    " · Change " +
+                      eur(plan.totalCents - run.original.totalCents) +
+                      " / " +
+                      (plan.leadDays - run.original.leadDays) +
+                      " days"}
+                </p>
+                {plan.alternatives.length > 1 && (
+                  <details>
+                    <summary>Compare finalists</summary>
+                    {plan.alternatives.map((a, i) => (
+                      <p key={i}>
+                        {a.lines.map((l) => l.supplier).join(" + ")} ·{" "}
+                        {eur(a.totalCents)} · {a.leadDays}d
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </div>
+            )}
+            <details>
+              <summary>Workflow history · {messages.length} events</summary>
+              <code>{run.run}</code>
+              {messages.map((x, i) => (
+                <p key={i}>
+                  {x.time.slice(11, 19)} UTC · {x.sender}{" "}
+                  {x.attempt && " · attempt " + x.attempt} · {x.tool} ·{" "}
+                  {x.finding}
+                </p>
+              ))}
+            </details>
+          </section>
         )}
         {failure && <p role="alert">{failure}</p>}
         <footer>
           <div>
-            {winner ? (
+            {plan ? (
               <>
                 <b>
-                  {review
-                    ? approved
-                      ? "Order · "
-                      : "Recommendation · "
-                    : "Baseline · "}
-                  {winner.supplier}　 {eur(winner.total)}
+                  {plan.lines.map((l) => l.supplier).join(" + ")} ·{" "}
+                  {eur(plan.totalCents)}
                 </b>
                 <span>
-                  {eur(remaining)} under budget · {winner.days} days to{" "}
-                  {location}
+                  {plan.leadDays} days to {location}
                 </span>
               </>
             ) : (
               <b>
-                {qty
-                  ? "No eligible supplier. Check budget, deadline and stock."
-                  : "Stock target met."}
+                {run
+                  ? active || run.status
+                  : winner
+                    ? "Single supplier · " +
+                      winner.supplier +
+                      " · " +
+                      eur(winner.total)
+                    : "Check split availability"}
               </b>
             )}
           </div>
-          {review && (
-            <button disabled={busy} onClick={change}>
+          {run && !busy && (
+            <button
+              onClick={() =>
+                approved
+                  ? (setRun(null), changeView("Delivery"))
+                  : submit("withdraw")
+              }
+            >
               {approved ? "New request" : "Edit request"}
             </button>
           )}
@@ -922,7 +1012,7 @@ export default function Sourcing() {
               download="BRK-42.json"
               href={
                 "data:application/json;charset=utf-8," +
-                encodeURIComponent(JSON.stringify(po, null, 2))
+                encodeURIComponent(JSON.stringify(run, null, 2))
               }
             >
               Download PO
@@ -930,21 +1020,82 @@ export default function Sourcing() {
           ) : (
             <button
               className="primary"
-              disabled={!winner || busy || !brief.trim()}
-              onClick={() => submit(review)}
+              disabled={
+                !ready ||
+                run?.status === "blocked" ||
+                busy ||
+                !brief.trim() ||
+                !qty
+              }
+              onClick={() =>
+                submit(
+                  run?.status === "error"
+                    ? "retry"
+                    : review
+                      ? "approve"
+                      : "start"
+                )
+              }
             >
               {busy
                 ? (review ? "Approving" : "Reviewing bids") +
                   " · " +
                   elapsed +
                   "s"
-                : review
-                  ? "Approve order"
-                  : "Run review"}
+                : run?.status === "error"
+                  ? "Retry step"
+                  : review
+                    ? run?.original
+                      ? "Approve revised order"
+                      : "Approve order"
+                    : "Run review"}
             </button>
           )}
         </footer>
-        <small>Sandbox · Orders stay in this demo.</small>
+        <small>
+          Sandbox · orders stay in this demo. Upload synthetic offers only.{" "}
+          <a
+            href="https://vladislav77777.github.io/fleet-sourcing/offers.xlsx"
+            download
+          >
+            Excel template ↗
+          </a>{" "}
+          ·{" "}
+          <a href="https://vladislav77777.github.io/fleet-sourcing/offers.pdf">
+            PDF example ↗
+          </a>
+        </small>
+        <Dialog
+          open={upload.length > 0}
+          onClose={() => setUpload([])}
+          className="fleet-modal"
+        >
+          <DialogPanel>
+            <DialogTitle>Verify {fileName}</DialogTitle>
+            <p>BRK-42 · EUR · replace current quotes</p>
+            <div style={{ maxHeight: "45vh", overflow: "auto" }}>
+              {upload.map((q) => (
+                <p key={q.supplier}>
+                  {q.supplier} · {eur(q.unit)} each · {eur(q.shipping)} freight
+                  · {q.days}d · {q.capacity} available
+                </p>
+              ))}
+            </div>
+            <button onClick={() => setUpload([])}>Cancel</button>
+            <button
+              className="primary"
+              onClick={() => {
+                set(upload)
+                setUpload([])
+                search("")
+                refine("All")
+                changeView("Quotes")
+              }}
+            >
+              Use {upload.length} quotes
+            </button>
+          </DialogPanel>
+        </Dialog>
       </main>
       <Dialog
         className="fleet-modal"
@@ -996,7 +1147,7 @@ export default function Sourcing() {
                       " days after the deadline."
                     : detail.total > ceiling
                       ? eur(detail.total - ceiling) + " over budget."
-                      : winner && detail.total > eligible[0].total
+                      : eligible.length && detail.total > eligible[0].total
                         ? eur(detail.total - eligible[0].total) +
                           " more than the lowest eligible bid."
                         : "Meets the deadline and budget."}
